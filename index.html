@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PubStat Studio｜怪獸電力公司 1:1 驚嚇樓層生統工作台</title>
+  <link rel="icon" type="image/png" href="static/assets/mi_logo.png" />
+  <link rel="shortcut icon" type="image/webp" href="static/assets/mi_logo.webp" />
+  <link rel="apple-touch-icon" href="static/assets/mi_logo.png" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chiron-hei-hk-webfont@latest/css/vf.css" />
+  <link rel="stylesheet" href="static/styles.css?v=pages1" />
+</head>
+<body>
+  <!-- Industrial Scare Floor progress bar -->
+  <div id="page-progress" class="page-progress" aria-hidden="true"></div>
+
+  <!-- 1:1 Scare Floor Steel Door-Docking Station 3D Transition Overlay -->
+  <div id="portal-warp-overlay" class="portal-warp-overlay" aria-hidden="true">
+    <div class="warp-stage">
+      <div class="warp-lamp-housing">
+        <span class="warp-lamp-bulb"></span>
+      </div>
+      <div class="warp-station-chassis">
+        <span class="warp-clamp left top"></span>
+        <span class="warp-clamp left bottom"></span>
+        <span class="warp-clamp right top"></span>
+        <span class="warp-clamp right bottom"></span>
+        <div class="warp-door-frame">
+          <div class="warp-golden-light"></div>
+          <div class="warp-door-leaf">
+            <span class="warp-panel"></span>
+            <span class="warp-panel"></span>
+            <span class="warp-daisy d1">✿</span>
+            <span class="warp-daisy d2">✿</span>
+            <span class="warp-daisy d3">✿</span>
+            <span class="warp-knob"></span>
+          </div>
+        </div>
+      </div>
+      <div class="warp-floor-hazard" aria-hidden="true"></div>
+      <div class="warp-label" id="warp-label">STATION F · DOOR ACTIVE — 正在開啟對接門...</div>
+    </div>
+  </div>
+
+  <!-- CODE 23-19 Authentic CDA Industrial Alert Overlay -->
+  <div id="code-2319-banner" class="code-2319-banner" aria-live="polite">
+    <span class="hazard-badge">CODE 23-19 · CDA</span>
+    <span id="code-2319-text">偵測到遺漏值警戒！CDA 淨化小隊已啟動資料檢核！</span>
+  </div>
+
+  <!-- Industrial Golden Energy Spark Layer -->
+  <div id="sparkle-layer" class="sparkle-layer" aria-hidden="true"></div>
+
+  <!-- Backdrop for Mega-Dropdown Menus -->
+  <div id="menu-backdrop" class="menu-backdrop" aria-hidden="true"></div>
+
+  <!-- Hidden Global File Inputs (Data + Optional Official Character/Animation Media) -->
+  <input type="file" id="file-input" accept=".csv,.tsv,.txt,.xlsx,.xls" class="hidden" />
+  <input type="file" id="hero-media-input" accept="video/mp4,video/webm,image/gif,image/webp,image/png,image/jpeg" class="hidden" />
+  <input type="file" id="crew-portrait-input" accept="image/gif,image/webp,video/mp4,video/webm,image/png,image/jpeg" class="hidden" />
+
+  <!-- ==================================================================== -->
+  <!-- 1:1 MONSTERS, INC. SCARE FLOOR RIVETED STEEL CONTROL HEADER (2-TIER) -->
+  <!-- ==================================================================== -->
+  <header class="topbar" id="site-topbar">
+    <!-- Tier 1: Brand Identity (Left) + Active Dataset & Energy Controls (Right) -->
+    <div class="topbar-brand-row">
+      <div class="topbar-brand-inner">
+        <div class="brand-cluster">
+          <button type="button" id="station-signal-lamp" class="station-signal-lamp mi-logo-btn" title="Monsters, Inc. 廠徽：點擊為玻璃能量瓶充能！" aria-label="Monsters, Inc. 廠徽圖標">
+            <img src="static/assets/mi_logo.png" alt="Monsters, Inc. Logo" class="mi-brand-logo-img" />
+          </button>
+
+          <button type="button" class="brand-center" data-tab="home" aria-label="返回 PubStat Studio 驚嚇樓層總控">
+            <span class="brand-wordmark">PUBSTAT STUDIO</span>
+            <span class="brand-submark">MONSTERS, INC. · SCARE FLOOR F</span>
+          </button>
+        </div>
+
+        <div class="topbar-right">
+          <button type="button" id="dataset-pill" class="dataset-pill" title="點擊前往資料健檢與清理區">尚未鎖定資料門</button>
+
+          <button type="button" id="energy-canister-widget" class="canister-widget" title="玻璃黃銅能量瓶：鎖定資料、檢定達顯著 p<0.05 與匯出圖表皆會即時充能！點擊手動增壓">
+            <span class="canister-tube" aria-hidden="true">
+              <span class="canister-cap top"></span>
+              <span class="canister-glass">
+                <span class="canister-fill" id="canister-fill" style="height: 28%;"></span>
+              </span>
+              <span class="canister-cap bottom"></span>
+            </span>
+            <span class="canister-info">
+              <span class="canister-label">CANISTER</span>
+              <span class="canister-pct" id="canister-pct">28%</span>
+            </span>
+          </button>
+
+          <button type="button" id="topbar-btn-upload" class="btn btn-gold btn-sm">🚪 鎖定資料門</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tier 2: Spacious Station Navigation Bar (Left) + Quiet Utility Toggles (Right) -->
+    <div class="topbar-nav-row">
+      <div class="topbar-nav-inner">
+        <nav class="nav-links" id="primary-nav-links" aria-label="主要導覽選單">
+          <span class="nav-sliding-indicator" id="nav-sliding-indicator" aria-hidden="true"></span>
+          <button type="button" class="nav-link active" data-tab="home">驚嚇樓層總控</button>
+          <button type="button" class="nav-link" data-tab="data">工廠輸送帶</button>
+          <button type="button" class="nav-link" data-tab="health">
+            資料健檢與清理
+            <span id="nav-health-badge" class="nav-mini-badge hidden"></span>
+          </button>
+
+          <div class="mega-trigger-wrap" data-menu="stats">
+            <button type="button" class="nav-link has-dropdown" id="nav-stats-trigger" data-tab="stats" aria-expanded="false">
+              統計推論站 <span class="caret">▾</span>
+            </button>
+          </div>
+
+          <div class="mega-trigger-wrap" data-menu="plot">
+            <button type="button" class="nav-link has-dropdown" id="nav-plot-trigger" data-tab="plot" aria-expanded="false">
+              期刊繪圖室 <span class="caret">▾</span>
+            </button>
+          </div>
+        </nav>
+
+        <div class="topbar-prefs">
+          <button type="button" id="btn-sfx-toggle" class="sfx-chip" title="開啟／關閉工廠機械與能量瓶音效" aria-pressed="false">
+            🔇 音效
+          </button>
+
+          <label class="auto-chip" title="匯入資料後自動開啟門站轉場並進入統計推論站">
+            <input type="checkbox" id="auto-switch-toggle" checked />
+            <span>自動跳轉</span>
+          </label>
+
+          <label class="auto-chip" title="切換工作站時開啟／關閉 3D 門扇對接轉場特效">
+            <input type="checkbox" id="portal-fx-toggle" checked />
+            <span>門站轉場</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="topbar-hazard-strip" aria-hidden="true"></div>
+
+    <!-- ================================================================== -->
+    <!-- MEGA MENU 1: STATISTICAL ANALYSIS METHODS                          -->
+    <!-- ================================================================== -->
+    <div class="mega-panel" id="mega-panel-stats" role="region" aria-label="統計分析方法選單">
+      <div class="mega-panel-inner mega-grid-4">
+        <div class="mega-col">
+          <div class="mega-col-title">描述統計與常態性檢核</div>
+          <button type="button" class="mega-item" data-select-test="descriptive">
+            <span class="mega-item-name">基本描述統計（Descriptive Statistics）</span>
+            <span class="mega-item-desc">Mean ± SD、95% CI、Median (IQR)、Min–Max</span>
+          </button>
+          <button type="button" class="mega-item" data-select-test="table1">
+            <span class="mega-item-name">基本特性表（Baseline Table 1）</span>
+            <span class="mega-item-desc">論文級基線表：自動依常態性呈現 Mean±SD / IQR、n (%) 與組間 p 值</span>
+          </button>
+          <button type="button" class="mega-item" data-select-test="normality_test">
+            <span class="mega-item-name">常態性檢定（Normality Diagnostics）</span>
+            <span class="mega-item-desc">Shapiro-Wilk、D'Agostino-Pearson K²、Anderson-Darling 與偏態／峰態</span>
+          </button>
+
+          <div class="mega-col-title" style="margin-top:0.85rem;">母數組間與進階變異數模型</div>
+          <button type="button" class="mega-item" data-select-test="ttest_ind">
+            <span class="mega-item-name">獨立樣本 t 檢定（Student / Welch）</span>
+            <span class="mega-item-desc">附 Levene 變異數同質性、Cohen's d 與 Hedges' g</span>
+          </button>
+          <button type="button" class="mega-item" data-select-test="ttest_paired">
+            <span class="mega-item-name">成對樣本 t 檢定（Paired t-test）</span>
+            <span class="mega-item-desc">前後測差值 95% CI、常態檢核與 Cohen's dz</span>
+          </button>
+        </div>
+
+        <div class="mega-col">
+          <div class="mega-col-title">多組 ANOVA、共變數與重複量數</div>
+          <button type="button" class="mega-item" data-select-test="oneway_anova">
+            <span class="mega-item-name">單因子變異數分析（One-Way ANOVA）</span>
+            <span class="mega-item-desc">Type III SS、Welch ANOVA、Tukey / Games-Howell</span>
+          </button>
+          <button type="button" class="mega-item" data-select-test="twoway_anova">
+            <span class="mega-item-name">雙因子變異數分析（Two-Way ANOVA）</span>
+            <span class="mega-item-desc">Type III SS 主效應與交互作用檢定、partial η²</span>
+          </button>
+          <button type="button" class="mega-item" data-select-test="ancova">
+            <span class="mega-item-name">共變數分析（One-Way ANCOVA）</span>
+            <span class="mega-item-desc">Type III SS、校正邊際平均數（EMMs）、斜率同質性與 Bonferroni</span>
+          </button>
+          <button type="button" class="mega-item" data-select-test="rm_anova">
+            <span class="mega-item-name">重複量數變異數分析（RM-ANOVA）</span>
+            <span class="mega-item-desc">Mauchly 球形檢定、Greenhouse-Geisser / Huynh-Feldt 與成對事後比較</span>
+          </button>
+
+          <div class="mega-col-title" style="margin-top:0.85rem;">無母數推論檢定</div>
+          <button type="button" class="mega-item" data-select-test="mann_whitney">
+            <span class="mega-item-name">Mann-Whitney U 檢定</span>
+            <span class="mega-item-desc">獨立雙組偏態分布比較與 Rank-biserial 效應量</span>
+          </button>
+          <button type="button" class="mega-item" data-select-test="wilcoxon">
+            <span class="mega-item-name">Wilcoxon 符號等級檢定</span>
+            <span class="mega-item-desc">成對前後測無母數比較（Signed-Rank Test）</span>
+          </button>
+          <button type="button" class="mega-item" data-select-test="kruskal_wallis">
+            <span class="mega-item-name">Kruskal-Wallis H 檢定</span>
+            <span class="mega-item-desc">多組無母數檢定搭配 Dunn's (Holm) 事後多重比較</span>
+          </button>
+        </div>
+
+        <div class="mega-col">
+          <div class="mega-col-title">類別列聯表、相關與迴歸模型</div>
+          <button type="button" class="mega-item" data-select-test="chi_square">
+            <span class="mega-item-name">卡方檢定與 Fisher 精確檢定</span>
+            <span class="mega-item-desc">Pearson χ²、Yates 校正、期望值檢核與 Cramér's V</span>
+          </button>
+          <button type="button" class="mega-item" data-select-test="correlation">
+            <span class="mega-item-name">相關係數分析</span>
+            <span class="mega-item-desc">Pearson r (Fisher-z 95% CI)、Spearman ρ、Kendall τ</span>
+          </button>
+          <button type="button" class="mega-item" data-select-test="linear_regression">
+            <span class="mega-item-name">簡單線性迴歸（OLS Regression）</span>
+            <span class="mega-item-desc">斜率／截距 95% CI、R²、模型 F 檢定與殘差常態檢核</span>
+          </button>
+        </div>
+
+        <div class="mega-col mega-col-history">
+          <div class="mega-col-title">
+            <span>最近執行之分析紀錄</span>
+            <button type="button" id="btn-clear-stats-history" class="link-subtle">清除</button>
+          </div>
+          <div id="mega-stats-history" class="history-list">
+            <div class="history-empty">尚無近期分析紀錄。執行檢定後將自動保存於本機，供隨時一鍵重現。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- MEGA MENU 2: PUBLICATION PLOTTING & SAVED STYLE PRESETS            -->
+    <!-- ================================================================== -->
+    <div class="mega-panel" id="mega-panel-plot" role="region" aria-label="期刊繪圖類型與範本選單">
+      <div class="mega-panel-inner mega-grid-3">
+        <div class="mega-col">
+          <div class="mega-col-title">組間分布與比較圖表</div>
+          <button type="button" class="mega-item" data-select-plot="box_strip">
+            <span class="mega-item-name">箱形圖疊加原始數據點（Box + Strip）</span>
+            <span class="mega-item-desc">國際生醫期刊首選，同步呈現四分位數與個體分布</span>
+          </button>
+          <button type="button" class="mega-item" data-select-plot="bar_points">
+            <span class="mega-item-name">長條誤差圖疊加散點（Bar + Points）</span>
+            <span class="mega-item-desc">GraphPad Prism 經典風格，支援 SD / SE / 95% CI</span>
+          </button>
+          <button type="button" class="mega-item" data-select-plot="violin_strip">
+            <span class="mega-item-name">小提琴密度圖（Violin + Strip）</span>
+            <span class="mega-item-desc">完整描繪多峰或偏態機率密度分布</span>
+          </button>
+          <button type="button" class="mega-item" data-select-plot="point_ci">
+            <span class="mega-item-name">點估計與信賴區間圖（Point + Error Bar）</span>
+            <span class="mega-item-desc">簡潔呈現各組平均數與誤差區間</span>
+          </button>
+          <button type="button" class="mega-item" data-select-plot="paired_slope">
+            <span class="mega-item-name">成對前後測斜率圖（Paired Slopegraph）</span>
+            <span class="mega-item-desc">以個體連線直觀呈現介入前後配對變化軌跡</span>
+          </button>
+        </div>
+
+        <div class="mega-col">
+          <div class="mega-col-title">相關迴歸、類別比例與分布</div>
+          <button type="button" class="mega-item" data-select-plot="scatter_reg">
+            <span class="mega-item-name">散佈圖與線性迴歸帶（Scatter + 95% CI）</span>
+            <span class="mega-item-desc">適用相關分析與簡單線性迴歸，支援分組著色</span>
+          </button>
+          <button type="button" class="mega-item" data-select-plot="stacked_bar">
+            <span class="mega-item-name">百分比堆疊長條圖（100% Stacked Bar）</span>
+            <span class="mega-item-desc">適用卡方列聯表各組事件比例比較</span>
+          </button>
+          <button type="button" class="mega-item" data-select-plot="grouped_bar">
+            <span class="mega-item-name">分組計數長條圖（Grouped Count Bar）</span>
+            <span class="mega-item-desc">呈現類別交叉表之實際觀測次數分配</span>
+          </button>
+          <button type="button" class="mega-item" data-select-plot="hist_kde">
+            <span class="mega-item-name">直方圖與核密度曲線（Histogram + KDE）</span>
+            <span class="mega-item-desc">檢視連續變項分布形態與偏態特徵</span>
+          </button>
+        </div>
+
+        <div class="mega-col mega-col-history">
+          <div class="mega-col-title">
+            <span>已儲存之期刊繪圖版型</span>
+            <button type="button" id="btn-clear-plot-presets" class="link-subtle">清除</button>
+          </div>
+          <div id="mega-plot-presets" class="history-list">
+            <div class="history-empty">尚無已儲存版型。於繪圖工作台微調字型、尺寸、刻度與配色後，可一鍵儲存供後續研究重複套用。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================================================================== -->
+  <!-- 1:1 OVERHEAD INDUSTRIAL STEEL MONORAIL DOOR VAULT (100% Unclipped!)  -->
+  <!-- ==================================================================== -->
+  <div class="overhead-vault" aria-label="高架鋼樑門庫滑軌快捷門">
+    <div class="vault-rail-bar"></div>
+    <div class="vault-track" id="overhead-door-track">
+      <!-- Dynamically filled with realistic wooden closet doors & steel clamps -->
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- MAIN STAGE                                                           -->
+  <!-- ==================================================================== -->
+  <main class="main-stage">
+    <!-- ================================================================ -->
+    <!-- PAGE 0: 1:1 SCARE FLOOR CINEMA HERO & OVERHEAD STATION DOORS     -->
+    <!-- ================================================================ -->
+    <section id="tab-home" class="tab-panel active">
+      <div class="editorial-hero">
+        <div class="hero-cinema-bg" aria-hidden="true"></div>
+        <div class="editorial-hero-inner hero-grid-2">
+          <div class="hero-copy-col hero-console-panel">
+            <div class="hero-badge-pill">
+              <span class="status-lamp"></span>
+              SCARE FLOOR F · DOOR VAULT ONLINE · 1:1 MOVIE STATION
+            </div>
+            <h1 class="editorial-hero-title">
+              PubStat Studio｜<br/>
+              <span class="accent-gold">生統分析與期刊級繪圖工作台</span>
+            </h1>
+            <p class="editorial-hero-desc">
+              進駐《怪獸電力公司》驚嚇樓層 F 區！將原始研究檔案鎖進對接站並送上<strong>工廠資料輸送線</strong>，一站完成變項判定、遺漏值透明稽核、SPSS / GraphPad Prism 對標統計檢定，並輸出 300–600 DPI PNG 與可編輯向量 SVG 出版級圖表。
+            </p>
+            <div class="editorial-hero-actions">
+              <button type="button" id="hero-btn-upload" class="btn btn-gold btn-3d-lg">🚪 鎖定資料門（.CSV / .XLSX）</button>
+              <button type="button" id="hero-btn-sample" class="btn btn-teal btn-3d-lg">🧪 載入臨床研究範例</button>
+              <button type="button" id="hero-btn-history" class="btn btn-steel-outline hidden">🗄️ 調取歷史檔案庫</button>
+            </div>
+            <div class="hero-fun-strip">
+              <button type="button" id="btn-trigger-2319" class="fun-pill">⚠️ 測試 CODE 23-19 警報</button>
+              <button type="button" id="hero-btn-open-stats-menu" class="fun-pill">📊 展開 11 種統計檢定 ▾</button>
+              <button type="button" id="hero-btn-goto-belt" class="fun-pill">⚙️ 前往工廠輸送帶 →</button>
+            </div>
+          </div>
+
+          <!-- Right: Click-to-Play Monsters, Inc. Character Wooden Door Animation Stage -->
+          <div class="hero-visual-col">
+            <div class="hero-cinema-frame" id="hero-cinema-stage">
+              <div class="cinema-viewport">
+                <canvas id="scare-floor-canvas" width="960" height="540" aria-label="怪獸電力公司驚嚇樓層與高架門庫即時機械動畫"></canvas>
+
+                <!-- Character Movie Scene Reveal Layer (Triggered ONLY after clicking a designated wooden door!) -->
+                <div id="hero-char-reveal" class="hero-char-reveal" aria-hidden="true">
+                  <img id="hero-char-reveal-img" src="" alt="角色專屬電影動畫畫面" />
+                  <video id="hero-char-reveal-video" class="hidden" autoplay loop muted playsinline></video>
+                  <div class="char-reveal-vignette" aria-hidden="true"></div>
+                </div>
+
+                <!-- Standby Prompt (Visible BEFORE clicking a wooden door) -->
+                <div id="cinema-standby-prompt" class="cinema-standby-prompt">
+                  <div class="standby-pill">
+                    <span class="standby-lamp"></span>
+                    <span>STANDBY · 門站待命中</span>
+                  </div>
+                  <div class="standby-title">請點選下方指定角色木門，啟動專屬推門動畫</div>
+                  <div class="standby-sub">點入 F-01～F-06 任一木門後，門扇將垂降鎖定並推開播放該角色畫面</div>
+                </div>
+
+                <video id="hero-custom-video" class="hero-custom-media hidden" autoplay loop muted playsinline></video>
+                <img id="hero-custom-img" class="hero-custom-media hidden" alt="使用者匯入之怪獸電力公司官方動畫或圖片" />
+
+                <div class="cinema-hud-top">
+                  <span class="cinema-live-badge" id="cinema-live-badge"><span class="status-lamp standby"></span>SCARE FLOOR F · STANDBY</span>
+                  <span class="cinema-phase-pill" id="hero-anim-phase">等待點選指定角色木門...</span>
+                </div>
+                <div class="cinema-hud-bottom" id="hero-anim-role-bar">
+                  <span class="cinema-role-tag" id="hero-anim-char-tag">DOOR BAY READY</span>
+                  <span class="cinema-role-desc" id="hero-anim-char-desc">點擊下方任一木門（阿布／毛怪／大眼仔／羅茲／西莉亞／藍道）開始播放</span>
+                  <button type="button" id="btn-anim-goto-workspace" class="btn btn-gold btn-xs cinema-jump-btn hidden">前往作業區 →</button>
+                </div>
+              </div>
+
+              <div class="cinema-control-deck">
+                <div class="cinema-door-selector" role="group" aria-label="點選指定角色木門開始播放動畫">
+                  <button type="button" class="cinema-door-btn" data-anim-char="boo">
+                    <span class="door-chip-swatch" style="background:#c46d80;">✿</span><span>F-01 阿布木門</span>
+                  </button>
+                  <button type="button" class="cinema-door-btn" data-anim-char="sulley">
+                    <span class="door-chip-swatch" style="background:#1c7ca0;"></span><span>F-02 毛怪木門</span>
+                  </button>
+                  <button type="button" class="cinema-door-btn" data-anim-char="mike">
+                    <span class="door-chip-swatch" style="background:#5d9c30;"></span><span>F-03 大眼仔木門</span>
+                  </button>
+                  <button type="button" class="cinema-door-btn" data-anim-char="roz">
+                    <span class="door-chip-swatch" style="background:#9d7936;"></span><span>F-04 羅茲木門</span>
+                  </button>
+                  <button type="button" class="cinema-door-btn" data-anim-char="celia">
+                    <span class="door-chip-swatch" style="background:#7a5b9c;"></span><span>F-05 西莉亞木門</span>
+                  </button>
+                  <button type="button" class="cinema-door-btn" data-anim-char="randall">
+                    <span class="door-chip-swatch" style="background:#4f4182;"></span><span>F-06 藍道木門</span>
+                  </button>
+                </div>
+                <div class="cinema-media-actions">
+                  <button type="button" id="btn-anim-toggle" class="btn btn-secondary btn-xs hidden">⏸ 暫停動畫</button>
+                  <button type="button" id="btn-anim-close-door" class="btn btn-teal btn-xs hidden">🚪 關閉木門返回待機</button>
+                  <button type="button" id="btn-hero-load-media" class="btn btn-gold btn-xs" title="亦可匯入其他本機 MP4 / GIF 影片播放">🎬 匯入其他動畫/GIF</button>
+                  <button type="button" id="btn-hero-reset-media" class="btn btn-secondary btn-xs hidden">↺ 返回木門舞台</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scare Floor F Character Crew Roster (Populated with Uploaded Official Character Stills) -->
+      <section class="crew-roster-section" aria-label="怪獸電力公司 F 區角色職務配置">
+        <div class="crew-roster-inner">
+          <div class="crew-header-row">
+            <div>
+              <div class="editorial-tag">MONSTERS, INC. · SCARE FLOOR F EMPLOYEE DIRECTORY</div>
+              <h2 class="crew-section-title">F 區角色職務牆：電影原班團隊進駐生統工作站</h2>
+            </div>
+            <div class="crew-header-hint" id="crew-roster-hint">
+              點選任一卡片的 <strong>「🚪 開門播放」</strong> 即可垂降該角色木門並自然播放原版動畫；訪客資料皆採獨立工作區隔離保存
+            </div>
+          </div>
+
+          <div class="crew-grid" id="crew-roster-grid">
+            <article class="crew-card crew-sulley" data-crew-id="sulley">
+              <div class="crew-card-stripe"></div>
+              <div class="crew-card-body">
+                <div class="crew-id-top">
+                  <div class="crew-avatar-frame" data-crew-avatar="sulley">
+                    <img src="static/assets/characters/sulley.gif" alt="毛怪 Sulley 原版 GIF" />
+                  </div>
+                  <div class="crew-meta">
+                    <div class="crew-id-code">SCARER · STATION F-02</div>
+                    <h3 class="crew-name">毛怪 Sulley</h3>
+                    <div class="crew-role-title">統計推論站總控官</div>
+                  </div>
+                </div>
+                <p class="crew-desc">坐鎮核心推論站，負責獨立／成對 t 檢定、單雙因子 Type III ANOVA 與 SPSS / Prism 數值對標。</p>
+                <div class="crew-actions">
+                  <button type="button" class="btn btn-teal btn-xs js-crew-go" data-crew-action="stats">前往推論站</button>
+                  <button type="button" class="btn btn-gold btn-xs js-crew-play-door" data-crew-play-door="sulley">🚪 開門播放</button>
+                  <button type="button" class="btn btn-secondary btn-xs js-crew-gif-upload" data-crew-gif-upload="sulley">🎞️ 原版 GIF</button>
+                </div>
+              </div>
+            </article>
+
+            <article class="crew-card crew-mike" data-crew-id="mike">
+              <div class="crew-card-stripe"></div>
+              <div class="crew-card-body">
+                <div class="crew-id-top">
+                  <div class="crew-avatar-frame" data-crew-avatar="mike">
+                    <img src="static/assets/characters/mike.gif" alt="大眼仔 Mike 原版 GIF" />
+                  </div>
+                  <div class="crew-meta">
+                    <div class="crew-id-code">ASSISTANT · STATION F-03</div>
+                    <h3 class="crew-name">大眼仔 Mike</h3>
+                    <div class="crew-role-title">輸送帶與樣本品管員</div>
+                  </div>
+                </div>
+                <p class="crew-desc">手持記錄板把關資料品質，逐筆核對變項型態、有效樣本數 n 與遺漏值透明處置流程。</p>
+                <div class="crew-actions">
+                  <button type="button" class="btn btn-teal btn-xs js-crew-go" data-crew-action="data">前往輸送帶</button>
+                  <button type="button" class="btn btn-gold btn-xs js-crew-play-door" data-crew-play-door="mike">🚪 開門播放</button>
+                  <button type="button" class="btn btn-secondary btn-xs js-crew-gif-upload" data-crew-gif-upload="mike">🎞️ 原版 GIF</button>
+                </div>
+              </div>
+            </article>
+
+            <article class="crew-card crew-boo" data-crew-id="boo">
+              <div class="crew-card-stripe"></div>
+              <div class="crew-card-body">
+                <div class="crew-id-top">
+                  <div class="crew-avatar-frame" data-crew-avatar="boo">
+                    <img src="static/assets/characters/boo.gif" alt="阿布 Boo 原版 GIF" />
+                  </div>
+                  <div class="crew-meta">
+                    <div class="crew-id-code">FLORAL DOOR · STATION F-01</div>
+                    <h3 class="crew-name">阿布 Boo</h3>
+                    <div class="crew-role-title">小花門與期刊繪圖室</div>
+                  </div>
+                </div>
+                <p class="crew-desc">以經典手繪小花木門開啟出版級繪圖工作室，精細微調字級、刻度、顯著標記並匯出 PNG / SVG。</p>
+                <div class="crew-actions">
+                  <button type="button" class="btn btn-steel btn-xs js-crew-go" data-crew-action="plot">前往繪圖室</button>
+                  <button type="button" class="btn btn-gold btn-xs js-crew-play-door" data-crew-play-door="boo">🚪 開門播放</button>
+                  <button type="button" class="btn btn-secondary btn-xs js-crew-gif-upload" data-crew-gif-upload="boo">🎞️ 原版 GIF</button>
+                </div>
+              </div>
+            </article>
+
+            <article class="crew-card crew-roz" data-crew-id="roz">
+              <div class="crew-card-stripe"></div>
+              <div class="crew-card-body">
+                <div class="crew-id-top">
+                  <div class="crew-avatar-frame" data-crew-avatar="roz">
+                    <img src="static/assets/characters/roz.gif" alt="羅茲 Roz 原版 GIF" />
+                  </div>
+                  <div class="crew-meta">
+                    <div class="crew-id-code">DISPATCH · STATION F-04</div>
+                    <h3 class="crew-name">羅茲 Roz</h3>
+                    <div class="crew-role-title">F 區檔案室與稽核主管</div>
+                  </div>
+                </div>
+                <p class="crew-desc">嚴謹掌管每一次檔案匯入、統計報表與圖表匯出紀錄，確保關閉網站後歷史資料皆可完整調閱。</p>
+                <div class="crew-actions">
+                  <button type="button" class="btn btn-steel btn-xs js-crew-go" data-crew-action="history">開啟檔案庫</button>
+                  <button type="button" class="btn btn-gold btn-xs js-crew-play-door" data-crew-play-door="roz">🚪 開門播放</button>
+                  <button type="button" class="btn btn-secondary btn-xs js-crew-gif-upload" data-crew-gif-upload="roz">🎞️ 原版 GIF</button>
+                </div>
+              </div>
+            </article>
+
+            <article class="crew-card crew-celia" data-crew-id="celia">
+              <div class="crew-card-stripe"></div>
+              <div class="crew-card-body">
+                <div class="crew-id-top">
+                  <div class="crew-avatar-frame" data-crew-avatar="celia">
+                    <img src="static/assets/characters/celia.gif" alt="西莉亞 Celia Mae 原版 GIF" />
+                  </div>
+                  <div class="crew-meta">
+                    <div class="crew-id-code">RECEPTION · STATION F-05</div>
+                    <h3 class="crew-name">西莉亞 Celia Mae</h3>
+                    <div class="crew-role-title">大廳接待與檢定導覽</div>
+                  </div>
+                </div>
+                <p class="crew-desc">掌管大廳總機與全站下拉導覽選單，協助研究人員快速直達 11 種統計檢定與 9 種期刊圖表版型。</p>
+                <div class="crew-actions">
+                  <button type="button" class="btn btn-teal btn-xs js-crew-go" data-crew-action="stats-menu">展開導覽 ▾</button>
+                  <button type="button" class="btn btn-gold btn-xs js-crew-play-door" data-crew-play-door="celia">🚪 開門播放</button>
+                  <button type="button" class="btn btn-secondary btn-xs js-crew-gif-upload" data-crew-gif-upload="celia">🎞️ 原版 GIF</button>
+                </div>
+              </div>
+            </article>
+
+            <article class="crew-card crew-randall" data-crew-id="randall">
+              <div class="crew-card-stripe"></div>
+              <div class="crew-card-body">
+                <div class="crew-id-top">
+                  <div class="crew-avatar-frame" data-crew-avatar="randall">
+                    <img src="static/assets/characters/randall.gif" alt="藍道 Randall 原版 GIF" />
+                  </div>
+                  <div class="crew-meta">
+                    <div class="crew-id-code">DIAGNOSTICS · STATION F-06</div>
+                    <h3 class="crew-name">藍道 Randall</h3>
+                    <div class="crew-role-title">隱藏異常與前設偵測</div>
+                  </div>
+                </div>
+                <p class="crew-desc">專注揭露隱藏在資料表中的常態性偏離（Shapiro-Wilk）、變異數異質性（Levene）與遺漏值異常。</p>
+                <div class="crew-actions">
+                  <button type="button" class="btn btn-secondary btn-xs js-crew-go" data-crew-action="2319">異常演習</button>
+                  <button type="button" class="btn btn-gold btn-xs js-crew-play-door" data-crew-play-door="randall">🚪 開門播放</button>
+                  <button type="button" class="btn btn-secondary btn-xs js-crew-gif-upload" data-crew-gif-upload="randall">🎞️ 原版 GIF</button>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3D Hanging Wooden Station Doors Workflow Section -->
+      <div id="onboarding-showcase" class="editorial-section">
+        <div class="section-header-editorial">
+          <div>
+            <div class="editorial-tag">OVERHEAD DOOR VAULT TRACK · 滑鼠移入即可推動 3D 實木門扇</div>
+            <h2 class="editorial-section-title">驚嚇樓層三號對接門：工廠輸送線 → 推論檢定站 → 期刊繪圖室</h2>
+          </div>
+          <div class="carousel-status">
+            <span id="spotlight-indicator">門庫巡檢 · 01 / 03</span>
+            <button type="button" id="btn-toggle-spotlight" class="btn btn-secondary btn-sm">暫停巡檢</button>
+          </div>
+        </div>
+
+        <div class="factory-rail" aria-hidden="true"><span class="rail-stripe"></span></div>
+
+        <div class="onboarding-grid">
+          <article class="onboarding-card door-card door-boo-wood js-tilt-3d active" data-step-index="0" data-target-tab="data">
+            <div class="door-hanger" aria-hidden="true"><span></span></div>
+            <div class="card-glare" aria-hidden="true"></div>
+            <div class="onboarding-top">
+              <div class="mini-door-3d" aria-hidden="true">
+                <div class="mini-door-glow"></div>
+                <div class="mini-door-leaf">
+                  <span class="mini-door-panel"></span>
+                  <span class="mini-door-panel"></span>
+                  <span class="mini-door-flower">✿</span>
+                  <span class="mini-door-knob"></span>
+                </div>
+              </div>
+              <div style="text-align:right;">
+                <span class="editorial-num">F-01</span>
+                <div class="onboarding-en">DATA CONVEYOR LINE</div>
+              </div>
+            </div>
+            <h3 class="onboarding-title">上傳與檢視資料</h3>
+            <p class="onboarding-desc">
+              支援 .csv 與 .xlsx 格式，系統將自動區分連續與類別變數並送上工廠滾軸輸送帶，同時提供成對刪除、整列刪除或中位數填補等缺失值處置策略。
+            </p>
+            <div class="onboarding-footer"><span class="onboarding-link">進入 F-01 工廠輸送帶 →</span></div>
+            <div class="onboarding-bar"><span></span></div>
+          </article>
+
+          <article class="onboarding-card door-card door-oak-wood js-tilt-3d" data-step-index="1" data-target-tab="stats">
+            <div class="door-hanger" aria-hidden="true"><span></span></div>
+            <div class="card-glare" aria-hidden="true"></div>
+            <div class="onboarding-top">
+              <div class="mini-door-3d" aria-hidden="true">
+                <div class="mini-door-glow"></div>
+                <div class="mini-door-leaf">
+                  <span class="mini-door-panel"></span>
+                  <span class="mini-door-panel"></span>
+                  <span class="mini-door-knob"></span>
+                </div>
+              </div>
+              <div style="text-align:right;">
+                <span class="editorial-num">F-02</span>
+                <div class="onboarding-en">INFERENCE STATION</div>
+              </div>
+            </div>
+            <h3 class="onboarding-title">選擇統計檢定</h3>
+            <p class="onboarding-desc">
+              依研究設計執行描述統計、獨立／成對樣本 t 檢定（含 Welch 校正）、單／雙因子 ANOVA（Type III SS 搭配事後檢定）、無母數檢定、卡方／Fisher 或線性迴歸，完整報告 95% CI 與效應值。
+            </p>
+            <div class="onboarding-footer"><span class="onboarding-link">進入 F-02 統計推論站 →</span></div>
+            <div class="onboarding-bar"><span></span></div>
+          </article>
+
+          <article class="onboarding-card door-card door-steel-wood js-tilt-3d" data-step-index="2" data-target-tab="plot">
+            <div class="door-hanger" aria-hidden="true"><span></span></div>
+            <div class="card-glare" aria-hidden="true"></div>
+            <div class="onboarding-top">
+              <div class="mini-door-3d" aria-hidden="true">
+                <div class="mini-door-glow"></div>
+                <div class="mini-door-leaf">
+                  <span class="mini-door-panel"></span>
+                  <span class="mini-door-panel"></span>
+                  <span class="mini-door-knob"></span>
+                </div>
+              </div>
+              <div style="text-align:right;">
+                <span class="editorial-num">F-03</span>
+                <div class="onboarding-en">PUBLICATION STUDIO</div>
+              </div>
+            </div>
+            <h3 class="onboarding-title">微調並匯出圖表</h3>
+            <p class="onboarding-desc">
+              透過左側控制面板自訂字體、座標軸範圍、刻度間距與期刊配色（含 Nature / NEJM / Scare Floor 工業配色），確認排版與顯著標註後，直接下載 300–600 DPI PNG 或向量 SVG。
+            </p>
+            <div class="onboarding-footer"><span class="onboarding-link">進入 F-03 期刊繪圖室 →</span></div>
+            <div class="onboarding-bar"><span></span></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- PAGE 1: 1:1 DOOR DOCKING STATION + FACTORY DATA CONVEYOR BELT    -->
+    <!-- ================================================================ -->
+    <section id="tab-data" class="tab-panel">
+      <div class="page-wrap">
+        <div class="chapter-header">
+          <div>
+            <div class="editorial-tag">STATION F-01 · DOOR DOCKING BAY &amp; INDUSTRIAL CONVEYOR BELT</div>
+            <h2 class="chapter-title">門扇資料對接站、工廠輸送帶與歷史檔案庫</h2>
+          </div>
+          <div class="chapter-actions">
+            <button type="button" id="btn-goto-stats-top" class="btn btn-gold btn-sm hidden">進入統計推論站 →</button>
+          </div>
+        </div>
+
+        <!-- 1:1 Cinema Steel Door Docking Station Upload Portal -->
+        <div class="card docking-bay-card">
+          <div id="upload-zone" class="upload-zone docking-split">
+            <div class="docking-visual-pane">
+              <div class="docking-photo-frame">
+                <img src="static/assets/mi_boo_door_station.jpg" alt="1:1 怪獸電力公司鋼鐵門扇對接站、阿布手繪小花木門與黃銅能量瓶" class="docking-station-img" />
+                <div class="docking-status-overlay">
+                  <span class="status-lamp"></span>
+                  <span>DOOR BAY F-01 · CLAMPS READY</span>
+                </div>
+              </div>
+            </div>
+            <div class="docking-copy-pane">
+              <div class="docking-tag">SCARE FLOOR DATA INTAKE</div>
+              <div class="upload-heading">將 .csv 或 .xlsx 研究檔案拖曳至對接門站，立即送上工廠輸送帶</div>
+              <div class="upload-hint">
+                支援 .csv（UTF-8 / Big5 / CP950 自動偵測）與 .xlsx / .xls 多工作表；自動判定連續／類別變項、偵測遺漏值並永久保存於本機歷史檔案庫。
+              </div>
+              <div class="upload-actions">
+                <button type="button" id="btn-choose-file" class="btn btn-gold">🚪 選取檔案鎖入對接站</button>
+                <button type="button" id="btn-load-sample" class="btn btn-teal">🧪 載入臨床研究範例（n = 38）</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- INTERACTIVE INDUSTRIAL FACTORY CONVEYOR BELT -->
+        <div id="data-workspace" class="hidden">
+          <div class="metric-grid" id="data-metrics"></div>
+
+          <div class="card conveyor-shell" id="data-conveyor-section">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">⚙️ 驚嚇樓層資料輸送線（Factory Data Conveyor Belt）</h3>
+                <p class="card-sub">
+                  匯入的研究變項與樣本能量罐會沿工廠滾軸輸送線平順滑行！<strong>滑鼠移入即自動鎖定暫停方便檢閱</strong>，亦可手動拖曳、切換模式與微調速度。
+                </p>
+              </div>
+              <div class="conveyor-mode-tabs">
+                <button type="button" class="btn btn-sm btn-gold active-belt-mode" id="btn-belt-mode-vars">🚪 變項門輸送線</button>
+                <button type="button" class="btn btn-sm btn-secondary" id="btn-belt-mode-rows">🔋 樣本能量罐（前 20 筆）</button>
+              </div>
+            </div>
+
+            <div class="conveyor-controls">
+              <div class="conveyor-btn-group">
+                <button type="button" id="btn-belt-play" class="btn btn-teal btn-xs">⏸ 暫停輸送</button>
+                <button type="button" id="btn-belt-reverse" class="btn btn-secondary btn-xs">⇄ 方向：正向</button>
+                <button type="button" id="btn-belt-prev" class="btn btn-secondary btn-xs">◀ 手動左移</button>
+                <button type="button" id="btn-belt-next" class="btn btn-secondary btn-xs">手動右移 ▶</button>
+              </div>
+              <div class="conveyor-speed-group">
+                <label for="belt-speed-range">輸送帶速度：<strong id="belt-speed-label">1.0x</strong></label>
+                <input type="range" id="belt-speed-range" min="0.3" max="2.5" step="0.1" value="1.0" />
+              </div>
+              <div class="conveyor-status-lamp">
+                <span class="status-lamp"></span>
+                <span id="belt-status-text">輸送線運轉中 · 滑鼠移入自動鎖定暫停</span>
+              </div>
+            </div>
+
+            <div class="conveyor-viewport" id="conveyor-viewport">
+              <div class="conveyor-track" id="conveyor-track"></div>
+            </div>
+
+            <div class="conveyor-tread" id="conveyor-tread" aria-hidden="true">
+              <div class="tread-belt"></div>
+              <div class="tread-rollers">
+                <span class="roller-gear"></span>
+                <span class="roller-gear"></span>
+                <span class="roller-gear"></span>
+                <span class="roller-gear"></span>
+                <span class="roller-gear"></span>
+                <span class="roller-gear"></span>
+                <span class="roller-gear"></span>
+              </div>
+            </div>
+
+            <div id="conveyor-spotlight" class="conveyor-spotlight hidden"></div>
+          </div>
+
+          <!-- Quick Shortcut Bar to Dedicated Data Health & Column/Missing Cleaning Page -->
+          <div class="card" style="display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; padding:0.95rem 1.2rem; border-left:4px solid var(--mi-teal);">
+            <div>
+              <strong style="color:var(--steel-dark); font-size:0.94rem;">需要剔除特定欄目、檢核離群值或自訂刪除指定列？</strong>
+              <div style="font-size:0.82rem; color:var(--ink-muted); margin-top:2px;">請點擊左上角「資料健檢與清理」專區，可自由勾選剔除欄目、刪除指定列並匯出清理後檔案。</div>
+            </div>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+              <button type="button" id="btn-goto-health-from-data" class="btn btn-teal btn-sm">前往資料健檢與清理 →</button>
+              <button type="button" id="btn-goto-stats" class="btn btn-gold btn-sm">直接進入統計推論站 →</button>
+            </div>
+          </div>
+
+          <details class="card table-accordion" open>
+            <summary class="accordion-summary">
+              <span>📋 完整變項型態明細表（含上方同步滑桿與快速覆寫）</span>
+              <span class="accordion-hint">展開／收合</span>
+            </summary>
+            <div style="margin-top:0.85rem;">
+              <div style="display:flex; justify-content:flex-end; margin-bottom:0.5rem;">
+                <div class="scroll-nudge-group">
+                  <button type="button" class="btn btn-secondary btn-xs js-scroll-nudge" data-target="columns-scroll-body" data-dir="-260">◀ 左滑</button>
+                  <button type="button" class="btn btn-secondary btn-xs js-scroll-nudge" data-target="columns-scroll-body" data-dir="260">右滑 ▶</button>
+                </div>
+              </div>
+              <div class="scroll-panel">
+                <div class="top-scrollbar" id="columns-top-scroll" aria-label="變項型態表上方水平捲軸">
+                  <div class="top-scrollbar-inner" id="columns-top-scroll-inner"></div>
+                </div>
+                <div class="table-wrap table-scroll-body sticky-first-col" id="columns-scroll-body">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>變項名稱</th>
+                        <th>自動判定</th>
+                        <th>分析型態（可覆寫）</th>
+                        <th class="num">有效樣本數 (n)</th>
+                        <th class="num">遺漏數 (%)</th>
+                        <th class="num">不重複水準數</th>
+                        <th>觀測值範例</th>
+                      </tr>
+                    </thead>
+                    <tbody id="columns-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <details class="card table-accordion">
+            <summary class="accordion-summary">
+              <span>📑 傳統表格預覽（前 20 筆原始觀測值，含上方同步滑桿）</span>
+              <span class="accordion-hint">展開／收合</span>
+            </summary>
+            <div style="margin-top:0.85rem;">
+              <div style="display:flex; justify-content:flex-end; margin-bottom:0.5rem;">
+                <div class="scroll-nudge-group">
+                  <button type="button" class="btn btn-secondary btn-xs js-scroll-nudge" data-target="preview-scroll-body" data-dir="-300">◀ 左滑</button>
+                  <button type="button" class="btn btn-secondary btn-xs js-scroll-nudge" data-target="preview-scroll-body" data-dir="300">右滑 ▶</button>
+                </div>
+              </div>
+              <div class="scroll-panel">
+                <div class="top-scrollbar" id="preview-top-scroll" aria-label="資料預覽表上方水平捲軸">
+                  <div class="top-scrollbar-inner" id="preview-top-scroll-inner"></div>
+                </div>
+                <div class="table-wrap table-scroll-body sticky-first-col" id="preview-scroll-body">
+                  <table id="preview-table"></table>
+                </div>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- Persistent Historical Datasets & Operation Audit Log (Supervised by Roz) -->
+        <div class="card" id="history-hub-card">
+          <div class="card-header">
+            <div style="display:flex; align-items:center; gap:0.85rem; flex-wrap:wrap;">
+              <div class="roz-desk-badge" data-crew-avatar="roz" title="羅茲 Roz · F 區檔案室主管">
+                <img src="static/assets/characters/roz.gif" alt="羅茲 Roz 檔案室主管" />
+              </div>
+              <div>
+                <h3 class="card-title">🗄️ 羅茲檔案室（Roz's Archive Vault）：歷史資料集與稽核歷程</h3>
+                <p class="card-sub">「所有檔案與分析紀錄我都已妥善建檔，隨時看著呢。」曾匯入之資料檔、變項設定、統計報表與圖表匯出皆永久保存於本機。</p>
+              </div>
+            </div>
+            <div class="history-filter-tabs">
+              <button type="button" class="btn btn-secondary btn-xs active-filter" id="btn-ops-filter-all">全部歷史操作</button>
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-ops-filter-current">僅現行資料集</button>
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-refresh-history">重新整理</button>
+            </div>
+          </div>
+
+          <div class="history-hub-grid">
+            <div class="history-pane">
+              <div class="history-pane-title">已保存之歷史資料集（點擊送上輸送帶）</div>
+              <div id="historical-datasets-list" class="history-cards-scroll">
+                <div class="history-empty">尚無已保存之歷史資料集。匯入第一個檔案後將自動建立本機歷史紀錄。</div>
+              </div>
+            </div>
+
+            <div class="history-pane">
+              <div class="history-pane-title">操作歷程稽核紀錄（支援一鍵還原報表與圖表）</div>
+              <div id="historical-operations-list" class="history-cards-scroll">
+                <div class="history-empty">尚無操作紀錄。執行資料清理、統計檢定或圖表匯出後將自動寫入歷程。</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- PAGE 1B: DEDICATED DATA HEALTH CHECK & MISSING-VALUE CLEANING    -->
+    <!-- ================================================================ -->
+    <section id="tab-health" class="tab-panel">
+      <div class="page-wrap">
+        <div class="chapter-header">
+          <div>
+            <div class="editorial-tag">STATION F-01B · DATA HEALTH AUDIT, COLUMN EXCLUSION &amp; MISSING-VALUE CLEANING</div>
+            <h2 class="chapter-title">資料健檢與缺失值清理區</h2>
+          </div>
+          <div class="chapter-actions" style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <button type="button" id="btn-health-back-data" class="btn btn-secondary btn-sm">返回工廠輸送帶</button>
+            <button type="button" id="btn-export-cleaned-csv" class="btn btn-secondary btn-sm">匯出清理後 CSV</button>
+            <button type="button" id="btn-export-cleaned-xlsx" class="btn btn-teal btn-sm">匯出清理後 Excel</button>
+            <button type="button" id="btn-health-goto-stats" class="btn btn-gold btn-sm">進入統計推論站 →</button>
+          </div>
+        </div>
+
+        <div id="health-no-data" class="card empty-state">
+          <h3>尚未鎖定分析資料門</h3>
+          <p class="empty-onboarding-copy">
+            請先匯入研究資料檔（.csv / .xlsx）或載入臨床研究範例，即可在此進行完整資料健檢、<strong>自行挑選要剔除的欄目</strong>、設定缺失值處理與自訂刪除指定列，並匯出清理後的資料檔。
+          </p>
+          <div class="upload-actions">
+            <button type="button" class="btn btn-gold js-trigger-upload">🚪 鎖定研究資料檔</button>
+            <button type="button" class="btn btn-teal js-trigger-sample">🧪 載入臨床研究範例資料集</button>
+          </div>
+          <div id="health-history-quick-wrap" class="hidden" style="margin-top:1.1rem; max-width:680px; margin-inline:auto; text-align:left;">
+            <div style="font-size:0.8rem; font-weight:700; color:var(--ink-muted); margin-bottom:0.45rem;">或直接調取先前匯入的歷史資料集：</div>
+            <div id="health-history-quick-list" style="display:flex; flex-wrap:wrap; gap:0.45rem;"></div>
+          </div>
+        </div>
+
+        <div id="health-workspace" class="hidden">
+          <!-- Live Cleaning Status Summary Strip -->
+          <div id="health-live-strip" class="metric-grid"></div>
+
+          <!-- Card 1: Data Health Audit Summary -->
+          <div class="card health-cleaning-card" id="data-health-cleaning-zone">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">1. 資料健檢診斷報告</h3>
+                <p class="card-sub">即時診斷整體完整度、完整與含遺漏列數、完全重複列、高遺漏變項與 IQR 1.5× 潛在離群值。</p>
+              </div>
+            </div>
+            <div id="data-health-summary" class="health-audit-panel" style="margin-bottom:0;"></div>
+          </div>
+
+          <!-- Card 2: Custom Column Exclusion Picker (自行挑選要剔除的欄目) -->
+          <div class="card" id="column-exclusion-panel" style="border-top:4px solid var(--mi-gold);">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">2. 自訂剔除欄目區（自行勾選要剔除的欄位）</h3>
+                <p class="card-sub">
+                  點選任一欄目卡片標記為「剔除」，再按右側「套用欄目剔除」，即可從統計分析、輸送帶與匯出檔中透明移除；原始資料永遠保留，隨時可取消勾選還原。
+                </p>
+              </div>
+              <div class="custom-drop-quick-actions">
+                <button type="button" id="btn-drop-missing-cols" class="btn btn-secondary btn-xs">一鍵勾選含遺漏欄目</button>
+                <button type="button" id="btn-drop-high-missing-cols" class="btn btn-secondary btn-xs">勾選高遺漏欄目 (≥10%)</button>
+                <button type="button" id="btn-drop-id-const-cols" class="btn btn-secondary btn-xs">勾選 ID／常數欄</button>
+                <button type="button" id="btn-restore-all-cols" class="btn btn-secondary btn-xs">全部還原保留</button>
+                <button type="button" id="btn-apply-dropped-cols" class="btn btn-gold btn-sm">套用欄目剔除（已選 <span id="dropped-cols-count">0</span> 欄）</button>
+              </div>
+            </div>
+
+            <div class="col-exclusion-toolbar">
+              <input type="text" id="col-exclusion-search" class="col-ex-search-input" placeholder="搜尋欄目名稱（支援關鍵字篩選）..." />
+              <div class="col-ex-filter-group" id="col-exclusion-filters">
+                <button type="button" class="btn btn-steel btn-xs active-col-filter" data-col-filter="all">全部欄目</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-col-filter="kept">保留中</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-col-filter="dropped">已標記剔除</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-col-filter="missing">僅含遺漏</button>
+              </div>
+            </div>
+
+            <div id="col-exclusion-dirty-bar" class="col-ex-dirty-bar hidden">
+              <span id="col-exclusion-dirty-text">尚有未套用的欄目剔除變更。</span>
+              <button type="button" id="btn-apply-dropped-cols-inline" class="btn btn-gold btn-xs">立即套用變更</button>
+            </div>
+
+            <div id="column-exclusion-grid" class="col-exclusion-grid"></div>
+          </div>
+
+          <!-- Card 3: Missing-Value Row Strategy & Custom Row Deletion -->
+          <div class="card" style="border-top:4px solid var(--steel-dark);">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">3. 缺失值篩選與列清理模式（含自訂刪除指定列）</h3>
+                <p class="card-sub">選擇缺失值處理策略，或切換至「自訂刪除指定列」逐筆勾選／輸入列號刪除特定樣本列。</p>
+              </div>
+            </div>
+
+            <div class="cleaning-controls-box">
+              <div class="form-row">
+                <div class="form-group" id="sheet-selector-wrap" style="display:none;">
+                  <label class="field-label" for="sheet-select">Excel 活頁簿工作表</label>
+                  <select id="sheet-select"></select>
+                </div>
+
+                <div class="form-group">
+                  <label class="field-label" for="missing-strategy">缺失值篩選與清理模式（Missing Data Strategy）</label>
+                  <select id="missing-strategy">
+                    <option value="pairwise">成對排除（Pairwise Deletion，預設：保留全部列，各檢定依選取變項排除遺漏並揭露 n）</option>
+                    <option value="drop_rows">整列排除（Listwise Deletion，自動移除所有含遺漏值之觀測列）</option>
+                    <option value="drop_custom_rows">自訂刪除指定列（Custom Row Deletion，自行勾選或輸入列號精準刪除）</option>
+                    <option value="impute_mean">平均數插補（Mean Imputation，僅針對連續變項）</option>
+                    <option value="impute_median">中位數插補（Median Imputation，僅針對連續變項）</option>
+                    <option value="impute_mode">眾數插補（Mode Imputation）</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Custom Row Deletion Interactive Picker -->
+              <div id="custom-drop-rows-panel" class="custom-drop-panel hidden">
+                <div class="custom-drop-header">
+                  <div>
+                    <strong>自訂刪除指定列（可勾選特定列或直接輸入列號範圍）</strong>
+                    <div style="font-size:0.78rem; color:var(--ink-muted); margin-top:2px;">
+                      列號以原始上傳資料之第 1 列起算；變更後請點選「套用自訂刪列」，系統將完整記錄被排除之列號。
+                    </div>
+                  </div>
+                  <div class="custom-drop-quick-actions">
+                    <button type="button" id="btn-filter-missing-rows" class="btn btn-steel btn-xs active-row-filter">僅顯示含遺漏列</button>
+                    <button type="button" id="btn-filter-all-rows" class="btn btn-secondary btn-xs">顯示全部列</button>
+                    <button type="button" id="btn-select-all-missing-rows" class="btn btn-secondary btn-xs">全選含遺漏列</button>
+                    <button type="button" id="btn-clear-custom-drop-rows" class="btn btn-secondary btn-xs">清除勾選</button>
+                  </div>
+                </div>
+
+                <div class="custom-drop-input-row">
+                  <input type="text" id="custom-drop-text-input" placeholder="直接輸入列號或範圍，例：2, 5, 10-14（輸入後按右側解析）" />
+                  <button type="button" id="btn-parse-custom-drop-text" class="btn btn-secondary btn-sm">解析並勾選</button>
+                  <button type="button" id="btn-apply-custom-drop" class="btn btn-gold btn-sm">套用自訂刪列（已選 <span id="custom-drop-count">0</span> 列）</button>
+                </div>
+
+                <div id="custom-drop-rows-list" class="custom-drop-rows-list"></div>
+              </div>
+
+              <div id="missing-report-banner"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- PAGE 2: STATISTICAL INFERENCE FLOOR                              -->
+    <!-- ================================================================ -->
+    <section id="tab-stats" class="tab-panel">
+      <div class="page-wrap">
+        <div class="chapter-header">
+          <div>
+            <div class="editorial-tag">STATION F-02 · STATISTICAL INFERENCE FLOOR</div>
+            <h2 class="chapter-title">推論統計檢定與假設檢核報表</h2>
+          </div>
+          <div class="chapter-actions" style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <button type="button" id="btn-back-to-data-inline" class="btn btn-secondary btn-sm">⚙️ 前往工廠輸送帶與清理</button>
+            <button type="button" id="btn-open-stats-mega-inline" class="btn btn-gold btn-sm">切換統計檢定方法 ▾</button>
+          </div>
+        </div>
+
+        <div id="stats-mini-belt-wrap" class="mini-belt-ribbon hidden">
+          <div class="mini-belt-label">⚙️ 現行變項線</div>
+          <div class="mini-belt-scroll" id="stats-mini-belt-items"></div>
+        </div>
+
+        <div id="stats-no-data" class="card empty-state">
+          <h3>尚未鎖定分析資料門</h3>
+          <p class="empty-onboarding-copy">
+            <strong>上傳與檢視資料：</strong>支援 .csv 與 .xlsx 格式，系統將自動區分連續與類別變數並送上工廠資料輸送帶。<br/>
+            <strong>選擇統計檢定：</strong>依研究設計執行描述統計、獨立／成對樣本 t 檢定（含 Welch 校正）、單／雙因子 ANOVA（Type III SS 搭配事後檢定）、無母數檢定、卡方／費雪精確檢定或線性迴歸。
+          </p>
+          <div class="upload-actions">
+            <button type="button" class="btn btn-gold js-trigger-upload">🚪 鎖定研究資料檔</button>
+            <button type="button" class="btn btn-teal js-trigger-sample">🧪 載入臨床研究範例資料集</button>
+          </div>
+        </div>
+
+        <div id="stats-workspace" class="two-col-stats hidden">
+          <aside class="card">
+            <div class="card-header">
+              <h3 class="card-title">檢定參數與變項配置</h3>
+            </div>
+
+            <div class="form-group">
+              <label class="field-label" for="test-type">統計分析方法</label>
+              <select id="test-type">
+                <optgroup label="描述統計與常態性檢核">
+                  <option value="descriptive">基本描述統計（Descriptive Statistics）</option>
+                  <option value="table1">基本特性表（Baseline Table 1）</option>
+                  <option value="normality_test">常態性檢定（Shapiro-Wilk / D'Agostino / AD）</option>
+                </optgroup>
+                <optgroup label="母數檢定（t 檢定 / ANOVA / 共變數 / 重複量數）">
+                  <option value="ttest_ind">獨立樣本 t 檢定（Student / Welch）</option>
+                  <option value="ttest_paired">成對樣本 t 檢定（Paired t-test）</option>
+                  <option value="oneway_anova" selected>單因子變異數分析（One-Way ANOVA, Type III SS）</option>
+                  <option value="twoway_anova">雙因子變異數分析（Two-Way ANOVA, Type III SS）</option>
+                  <option value="ancova">共變數分析（One-Way ANCOVA, Type III SS）</option>
+                  <option value="rm_anova">重複量數變異數分析（Repeated-Measures ANOVA）</option>
+                </optgroup>
+                <optgroup label="無母數推論檢定">
+                  <option value="mann_whitney">Mann-Whitney U 檢定（獨立雙組無母數）</option>
+                  <option value="wilcoxon">Wilcoxon 符號等級檢定（成對無母數）</option>
+                  <option value="kruskal_wallis">Kruskal-Wallis H 檢定（多組無母數 + Dunn）</option>
+                </optgroup>
+                <optgroup label="列聯表、相關與線性迴歸">
+                  <option value="chi_square">卡方檢定與 Fisher 精確檢定</option>
+                  <option value="correlation">相關係數分析（Pearson / Spearman / Kendall）</option>
+                  <option value="linear_regression">簡單線性迴歸分析（OLS Regression）</option>
+                </optgroup>
+              </select>
+            </div>
+
+            <div id="test-dynamic-fields"></div>
+
+            <div class="form-group">
+              <label class="field-label" for="stats-alpha">雙尾顯著水準 (α)</label>
+              <select id="stats-alpha">
+                <option value="0.05" selected>α = 0.05（95% 信賴區間，生醫研究標準）</option>
+                <option value="0.01">α = 0.01（99% 信賴區間）</option>
+                <option value="0.10">α = 0.10（90% 信賴區間）</option>
+              </select>
+            </div>
+
+            <button type="button" id="btn-run-stats" class="btn btn-gold btn-full btn-3d-lg">⚡ 啟動統計檢定運算</button>
+
+            <div id="inline-stats-history-wrap" class="inline-history-box hidden">
+              <div class="inline-history-title">近期分析紀錄（點選重現）</div>
+              <div id="inline-stats-history" class="inline-history-chips"></div>
+            </div>
+          </aside>
+
+          <div id="stats-results-area">
+            <div class="card empty-state">
+              <h3>請選取左側統計方法與研究變項，按下「啟動統計檢定運算」</h3>
+              <p>所有推論檢定皆自動附帶常態性檢定（Shapiro-Wilk）、變異數同質性檢定（Levene / Brown-Forsythe）或期望次數檢核，並完整報告精確 p 值、信賴區間與效應量。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- PAGE 3: PUBLICATION-GRADE SEABORN FIGURE STUDIO                  -->
+    <!-- ================================================================ -->
+    <section id="tab-plot" class="tab-panel">
+      <div class="page-wrap">
+        <div class="chapter-header">
+          <div>
+            <div class="editorial-tag">STATION F-03 · PUBLICATION GRAPHICS STUDIO</div>
+            <h2 class="chapter-title">期刊級 Seaborn 圖表參數微調與向量匯出</h2>
+          </div>
+          <div class="chapter-actions">
+            <button type="button" id="btn-save-plot-preset" class="btn btn-steel btn-sm hidden">儲存目前圖表版型</button>
+          </div>
+        </div>
+
+        <div id="plot-no-data" class="card empty-state">
+          <h3>尚未鎖定分析資料門</h3>
+          <p class="empty-onboarding-copy">
+            <strong>微調並匯出圖表：</strong>透過左側控制面板自訂字體、座標軸範圍、刻度間距與期刊配色，確認排版與顯著性標註後，直接下載 PNG 或 SVG 檔案用於論文與海報發表。
+          </p>
+          <div class="upload-actions">
+            <button type="button" class="btn btn-gold js-trigger-upload">🚪 鎖定研究資料檔</button>
+            <button type="button" class="btn btn-teal js-trigger-sample">🧪 載入臨床研究範例資料集</button>
+          </div>
+        </div>
+
+        <div id="plot-workspace" class="two-col-plot hidden">
+          <aside class="plot-inspector-shell" aria-label="期刊圖表參數控制面板">
+            <div class="inspector-tab-bar" id="plot-inspector-tabs" role="tablist" aria-label="圖表設定分類">
+              <button type="button" class="inspector-tab active" data-plot-group="core" role="tab" aria-selected="true">
+                <span class="tab-station-code">F-01</span>
+                <span class="tab-station-name">變項版面</span>
+              </button>
+              <button type="button" class="inspector-tab" data-plot-group="text" role="tab" aria-selected="false">
+                <span class="tab-station-code">F-02</span>
+                <span class="tab-station-name">字型標籤</span>
+              </button>
+              <button type="button" class="inspector-tab" data-plot-group="axis" role="tab" aria-selected="false">
+                <span class="tab-station-code">F-03</span>
+                <span class="tab-station-name">座標刻度</span>
+              </button>
+              <button type="button" class="inspector-tab" data-plot-group="style" role="tab" aria-selected="false">
+                <span class="tab-station-code">F-04</span>
+                <span class="tab-station-name">配色標註</span>
+              </button>
+              <button type="button" class="inspector-tab inspector-tab-all" data-plot-group="all" role="tab" aria-selected="false">
+                <span class="tab-station-code">ALL</span>
+                <span class="tab-station-name">全部展開</span>
+              </button>
+            </div>
+            <div class="inspector-scroll" id="plot-inspector-body">
+            <details class="control-section" data-inspector-group="core" open>
+              <summary>1. 圖表類型與變項映射</summary>
+              <div class="section-body">
+                <div class="form-group">
+                  <label class="field-label" for="plot-type">統計圖表類型（Seaborn）</label>
+                  <select id="plot-type">
+                    <option value="box_strip">箱形圖疊加原始數據點（Box + Strip）</option>
+                    <option value="bar_points">長條誤差圖疊加散點（Bar + Points，Prism 風格）</option>
+                    <option value="violin_strip">小提琴密度圖疊加散點（Violin + Strip）</option>
+                    <option value="point_ci">點估計與誤差區間圖（Point + Error Bar）</option>
+                    <option value="paired_slope">成對前後測斜率圖（Paired Slopegraph）</option>
+                    <option value="scatter_reg">散佈圖與線性迴歸帶（Scatter + 95% CI）</option>
+                    <option value="stacked_bar">百分比堆疊長條圖（100% Stacked Bar）</option>
+                    <option value="grouped_bar">分組計數長條圖（Grouped Count Bar）</option>
+                    <option value="hist_kde">直方圖與核密度曲線（Histogram + KDE）</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="field-label" for="plot-x-col">X 軸變項</label>
+                    <select id="plot-x-col"></select>
+                  </div>
+                  <div class="form-group">
+                    <label class="field-label" for="plot-y-col">Y 軸變項</label>
+                    <select id="plot-y-col"></select>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label class="field-label" for="plot-hue-col">分層著色變項（Hue，選填）</label>
+                  <select id="plot-hue-col"></select>
+                </div>
+              </div>
+            </details>
+
+            <details class="control-section" data-inspector-group="core" open>
+              <summary>2. 期刊版面尺寸與輸出解析度</summary>
+              <div class="section-body">
+                <div class="form-group">
+                  <label class="field-label" for="plot-size-preset">期刊／研討會版面規格預設</label>
+                  <select id="plot-size-preset"></select>
+                </div>
+                <div class="form-row-3">
+                  <div class="form-group">
+                    <label class="field-label" for="plot-width">圖寬</label>
+                    <input type="number" id="plot-width" value="120" step="1" min="40" max="500" />
+                  </div>
+                  <div class="form-group">
+                    <label class="field-label" for="plot-height">圖高</label>
+                    <input type="number" id="plot-height" value="85" step="1" min="40" max="500" />
+                  </div>
+                  <div class="form-group">
+                    <label class="field-label" for="plot-unit">單位</label>
+                    <select id="plot-unit">
+                      <option value="mm" selected>mm</option>
+                      <option value="inch">inch</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="field-label" for="plot-dpi">點陣解析度（DPI）</label>
+                    <select id="plot-dpi">
+                      <option value="300" selected>300 DPI（期刊投稿標準）</option>
+                      <option value="600">600 DPI（高階印刷／線圖）</option>
+                      <option value="150">150 DPI（研討會簡報）</option>
+                    </select>
+                  </div>
+                  <div class="form-group" style="display:flex; align-items:flex-end;">
+                    <label class="checkbox-row">
+                      <input type="checkbox" id="plot-transparent" />
+                      透明背景
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <details class="control-section" data-inspector-group="text" open>
+              <summary>3. 字型與分區字級設定</summary>
+              <div class="section-body">
+                <div class="form-group">
+                  <label class="field-label" for="plot-font">字型家族（自動啟用繁中無缺字備援）</label>
+                  <select id="plot-font"></select>
+                </div>
+                <div class="form-row-3">
+                  <div class="form-group">
+                    <label class="field-label" for="plot-title-size">主標題 (pt)</label>
+                    <input type="number" id="plot-title-size" value="12" step="0.5" min="6" max="32" />
+                  </div>
+                  <div class="form-group">
+                    <label class="field-label" for="plot-axis-size">軸標籤 (pt)</label>
+                    <input type="number" id="plot-axis-size" value="10.5" step="0.5" min="6" max="28" />
+                  </div>
+                  <div class="form-group">
+                    <label class="field-label" for="plot-tick-size">刻度 (pt)</label>
+                    <input type="number" id="plot-tick-size" value="9.5" step="0.5" min="5" max="24" />
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="field-label" for="plot-legend-size">圖例 (pt)</label>
+                    <input type="number" id="plot-legend-size" value="9" step="0.5" min="5" max="24" />
+                  </div>
+                  <div class="form-group">
+                    <label class="field-label" for="plot-ann-size">顯著標註 (pt)</label>
+                    <input type="number" id="plot-ann-size" value="9.5" step="0.5" min="5" max="24" />
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <details class="control-section" data-inspector-group="text" open>
+              <summary>4. 標題與座標軸標籤文字</summary>
+              <div class="section-body">
+                <div class="form-group">
+                  <label class="field-label" for="plot-title">圖表主標題</label>
+                  <input type="text" id="plot-title" placeholder="例：Serum IL-6 Levels Across Treatment Arms" />
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="field-label" for="plot-xlabel">X 軸標籤（留空沿用變項名）</label>
+                    <input type="text" id="plot-xlabel" placeholder="自動" />
+                  </div>
+                  <div class="form-group">
+                    <label class="field-label" for="plot-ylabel">Y 軸標籤（留空沿用變項名）</label>
+                    <input type="text" id="plot-ylabel" placeholder="自動" />
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="field-label" for="plot-legend-title">圖例標題</label>
+                    <input type="text" id="plot-legend-title" placeholder="自動" />
+                  </div>
+                  <div class="form-group" style="display:flex; align-items:flex-end;">
+                    <label class="checkbox-row">
+                      <input type="checkbox" id="plot-show-legend" checked />
+                      顯示圖例
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <details class="control-section" data-inspector-group="axis" open>
+              <summary>5. 座標軸範圍、刻度間距與軸線</summary>
+              <div class="section-body">
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="field-label" for="plot-ymin">Y 軸下限</label>
+                    <input type="number" id="plot-ymin" step="any" placeholder="Auto" />
+                  </div>
+                  <div class="form-group">
+                    <label class="field-label" for="plot-ymax">Y 軸上限</label>
+                    <input type="number" id="plot-ymax" step="any" placeholder="Auto" />
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="field-label" for="plot-xmin">X 軸下限（數值軸）</label>
+                    <input type="number" id="plot-xmin" step="any" placeholder="Auto" />
+                  </div>
+                  <div class="form-group">
+                    <label class="field-label" for="plot-xmax">X 軸上限（數值軸）</label>
+                    <input type="number" id="plot-xmax" step="any" placeholder="Auto" />
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="field-label" for="plot-ytick-step">Y 軸主刻度間距</label>
+                    <input type="number" id="plot-ytick-step" step="any" min="0" placeholder="Auto" />
+                  </div>
+                  <div class="form-group">
+                    <label class="field-label" for="plot-xtick-step">X 軸主刻度間距</label>
+                    <input type="number" id="plot-xtick-step" step="any" min="0" placeholder="Auto" />
+                  </div>
+                </div>
+                <div class="form-row-3">
+                  <div class="form-group">
+                    <label class="field-label" for="plot-tick-dir">刻度方向</label>
+                    <select id="plot-tick-dir">
+                      <option value="out" selected>朝外 (out)</option>
+                      <option value="in">朝內 (in)</option>
+                      <option value="inout">雙向</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="field-label" for="plot-xrot">X 刻度旋轉°</label>
+                    <input type="number" id="plot-xrot" value="0" step="15" min="0" max="90" />
+                  </div>
+                  <div class="form-group">
+                    <label class="field-label" for="plot-grid">參考格線</label>
+                    <select id="plot-grid">
+                      <option value="none" selected>無</option>
+                      <option value="y">水平 Y 軸</option>
+                      <option value="xy">X + Y 格線</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="field-label" for="plot-axis-lw">軸線寬度 (pt)</label>
+                    <input type="number" id="plot-axis-lw" value="1.1" step="0.1" min="0.5" max="3" />
+                  </div>
+                  <div class="form-group" style="display:flex; align-items:flex-end;">
+                    <label class="checkbox-row">
+                      <input type="checkbox" id="plot-despine" checked />
+                      移除上／右框線（Despine）
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <details class="control-section" data-inspector-group="style" open>
+              <summary>6. 期刊配色盤與圖層細節</summary>
+              <div class="section-body">
+                <div class="form-group">
+                  <label class="field-label" for="plot-palette">期刊與色盲友善配色盤</label>
+                  <select id="plot-palette"></select>
+                  <div id="palette-swatches" class="swatch-row"></div>
+                </div>
+                <div class="form-group">
+                  <label class="field-label" for="plot-custom-colors">自訂 Hex 色碼（逗號分隔，填入即覆蓋）</label>
+                  <input type="text" id="plot-custom-colors" placeholder="例：#1B5E8A, #D9941A, #1E9E63" />
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="field-label" for="plot-error-bar">誤差線定義</label>
+                    <select id="plot-error-bar">
+                      <option value="sd" selected>Mean ± SD</option>
+                      <option value="se">Mean ± SE</option>
+                      <option value="ci95">Mean ± 95% CI</option>
+                      <option value="none">不顯示誤差線</option>
+                    </select>
+                  </div>
+                  <div class="form-group" style="display:flex; align-items:flex-end;">
+                    <label class="checkbox-row">
+                      <input type="checkbox" id="plot-show-points" checked />
+                      疊加原始觀測點
+                    </label>
+                  </div>
+                </div>
+                <div class="form-row-3">
+                  <div class="form-group">
+                    <label class="field-label" for="plot-pt-size">散點尺寸</label>
+                    <input type="number" id="plot-pt-size" value="4.5" step="0.5" min="1" max="15" />
+                  </div>
+                  <div class="form-group">
+                    <label class="field-label" for="plot-pt-alpha">點透明度</label>
+                    <input type="number" id="plot-pt-alpha" value="0.72" step="0.05" min="0.1" max="1" />
+                  </div>
+                  <div class="form-group">
+                    <label class="field-label" for="plot-box-alpha">填色透明度</label>
+                    <input type="number" id="plot-box-alpha" value="0.78" step="0.05" min="0.1" max="1" />
+                  </div>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label class="field-label" for="plot-line-width">線條寬度</label>
+                    <input type="number" id="plot-line-width" value="1.3" step="0.1" min="0.5" max="4" />
+                  </div>
+                  <div class="form-group">
+                    <label class="field-label" for="plot-bar-width">箱體／柱狀寬度</label>
+                    <input type="number" id="plot-bar-width" value="0.58" step="0.05" min="0.2" max="0.95" />
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <details class="control-section" data-inspector-group="style" open>
+              <summary>7. 顯著性括號與標註</summary>
+              <div class="section-body">
+                <label class="checkbox-row">
+                  <input type="checkbox" id="plot-show-sig" checked />
+                  顯示統計顯著性括號與標註
+                </label>
+                <div class="form-group" style="margin-top:0.5rem;">
+                  <label class="field-label" for="plot-sig-style">顯著性標註格式</label>
+                  <select id="plot-sig-style">
+                    <option value="stars" selected>星號標記（* / ** / *** / ****）</option>
+                    <option value="p_value">精確 p 值（p = 0.0012 / p &lt; 0.0001）</option>
+                  </select>
+                </div>
+                <div id="sig-info-text" style="font-size:0.8rem; color:var(--ink-light); margin-top:0.35rem;">
+                  執行統計檢定後點選「送至期刊繪圖工作台」，系統將自動帶入事後比較或檢定顯著性括號。
+                </div>
+              </div>
+            </details>
+            </div>
+          </aside>
+
+          <div class="card plot-sticky">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">出版級圖表即時預覽</h3>
+                <p class="card-sub">預覽框維持純白紙面以準確檢視投稿排版，所有參數即時由後端 Seaborn 引擎重繪。</p>
+              </div>
+              <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+                <label class="auto-chip" title="滑鼠移上預覽框時啟用微妙 3D 立體卡片互動效果">
+                  <input type="checkbox" id="plot-3d-tilt-toggle" checked />
+                  <span>3D 微傾</span>
+                </label>
+                <button type="button" id="btn-save-preset-inline" class="btn btn-steel btn-sm">儲存版型</button>
+                <button type="button" id="btn-refresh-plot" class="btn btn-secondary btn-sm">重新算繪</button>
+              </div>
+            </div>
+
+            <div id="plot-canvas" class="canvas-frame">
+              <div class="empty-state">選取分析變項後將自動渲染出版級圖表預覽</div>
+            </div>
+
+            <div class="export-bar">
+              <div id="plot-meta-caption" style="font-size:0.8rem; color:var(--ink-light);">
+                向量 SVG 匯出已啟用 <code>svg.fonttype = 'none'</code>，字元保留可編輯文字物件供 Illustrator / Inkscape 後製。
+              </div>
+              <div class="export-actions">
+                <button type="button" id="btn-download-png" class="btn btn-gold">⬇ 匯出高解析 PNG</button>
+                <button type="button" id="btn-download-svg" class="btn btn-steel">匯出可編輯向量 SVG</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <div><strong>PUBSTAT STUDIO</strong>｜怪獸電力公司 1:1 驚嚇樓層生統工作台</div>
+        <div>執行站點（<code id="footer-host-label">127.0.0.1:8000</code>）· 每位訪客獨立隔離工作區 · 演算法對標 SPSS / GraphPad Prism / R</div>
+      </div>
+    </footer>
+  </main>
+
+  <div id="toast" class="toast"></div>
+  <script src="static/pyodide-bridge.js?v=pages1"></script>
+  <script src="static/app.js?v=pages1"></script>
+</body>
+</html>
