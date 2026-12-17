@@ -177,6 +177,99 @@ const beltState = {
   dragStartScroll: 0,
 };
 
+function _synthesizeMonsterScream(ctx, startTime, {
+  baseFreq = 520,
+  peakFreq = 1120,
+  endFreq = 760,
+  duration = 0.42,
+  volume = 0.095,
+  vibratoRate = 15,
+  vibratoDepth = 38,
+} = {}) {
+  // Vocal glottal source (sawtooth + triangle detuned) routed through dual vocal formants
+  const oscMain = ctx.createOscillator();
+  const oscSub = ctx.createOscillator();
+  oscMain.type = "sawtooth";
+  oscSub.type = "triangle";
+
+  const vibOsc = ctx.createOscillator();
+  const vibGain = ctx.createGain();
+  vibOsc.frequency.setValueAtTime(vibratoRate, startTime);
+  vibGain.gain.setValueAtTime(vibratoDepth, startTime);
+  vibOsc.connect(vibGain);
+  vibGain.connect(oscMain.frequency);
+  vibGain.connect(oscSub.frequency);
+
+  const riseAt = startTime + duration * 0.24;
+  const holdAt = startTime + duration * 0.68;
+  const endAt = startTime + duration;
+
+  oscMain.frequency.setValueAtTime(baseFreq, startTime);
+  oscMain.frequency.exponentialRampToValueAtTime(peakFreq, riseAt);
+  oscMain.frequency.exponentialRampToValueAtTime(peakFreq * 0.94, holdAt);
+  oscMain.frequency.exponentialRampToValueAtTime(endFreq, endAt);
+
+  oscSub.frequency.setValueAtTime(baseFreq * 1.015, startTime);
+  oscSub.frequency.exponentialRampToValueAtTime(peakFreq * 1.015, riseAt);
+  oscSub.frequency.exponentialRampToValueAtTime(peakFreq * 0.955, holdAt);
+  oscSub.frequency.exponentialRampToValueAtTime(endFreq * 1.01, endAt);
+
+  // Dual vocal formant filters ("AAAH!" / "EEEEK!" resonance)
+  const formant1 = ctx.createBiquadFilter();
+  formant1.type = "bandpass";
+  formant1.frequency.setValueAtTime(880, startTime);
+  formant1.frequency.exponentialRampToValueAtTime(1250, riseAt);
+  formant1.Q.setValueAtTime(3.2, startTime);
+
+  const formant2 = ctx.createBiquadFilter();
+  formant2.type = "bandpass";
+  formant2.frequency.setValueAtTime(2250, startTime);
+  formant2.frequency.exponentialRampToValueAtTime(2850, riseAt);
+  formant2.Q.setValueAtTime(4.0, startTime);
+
+  // Breathy scream air noise burst
+  const sampleCount = Math.max(1, Math.floor(ctx.sampleRate * duration));
+  const noiseBuf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+  const ch = noiseBuf.getChannelData(0);
+  for (let i = 0; i < sampleCount; i++) ch[i] = Math.random() * 2 - 1;
+  const noiseSrc = ctx.createBufferSource();
+  noiseSrc.buffer = noiseBuf;
+  const noiseFilter = ctx.createBiquadFilter();
+  noiseFilter.type = "bandpass";
+  noiseFilter.frequency.setValueAtTime(1900, startTime);
+  noiseFilter.Q.setValueAtTime(1.8, startTime);
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.setValueAtTime(0.001, startTime);
+  noiseGain.gain.linearRampToValueAtTime(volume * 0.35, startTime + 0.03);
+  noiseGain.gain.exponentialRampToValueAtTime(0.001, endAt);
+  noiseSrc.connect(noiseFilter);
+  noiseFilter.connect(noiseGain);
+
+  const masterGain = ctx.createGain();
+  masterGain.gain.setValueAtTime(0.001, startTime);
+  masterGain.gain.linearRampToValueAtTime(volume, startTime + 0.035);
+  masterGain.gain.setValueAtTime(volume * 0.88, holdAt);
+  masterGain.gain.exponentialRampToValueAtTime(0.001, endAt);
+
+  oscMain.connect(formant1);
+  oscSub.connect(formant1);
+  oscMain.connect(formant2);
+  formant1.connect(masterGain);
+  formant2.connect(masterGain);
+  noiseGain.connect(ctx.destination);
+  masterGain.connect(ctx.destination);
+
+  vibOsc.start(startTime);
+  oscMain.start(startTime);
+  oscSub.start(startTime);
+  noiseSrc.start(startTime);
+
+  vibOsc.stop(endAt + 0.02);
+  oscMain.stop(endAt + 0.02);
+  oscSub.stop(endAt + 0.02);
+  noiseSrc.stop(endAt + 0.02);
+}
+
 function playFactoryTone(kind = "chime") {
   if (!sfxEnabled) return;
   try {
@@ -186,36 +279,61 @@ function playFactoryTone(kind = "chime") {
     if (audioCtx.state === "suspended") audioCtx.resume();
 
     const now = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
 
     if (kind === "surge") {
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(523.25, now);
-      osc.frequency.exponentialRampToValueAtTime(1046.5, now + 0.18);
-      gain.gain.setValueAtTime(0.08, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-      osc.start(now);
-      osc.stop(now + 0.29);
+      // Iconic Monsters, Inc. scream harvest ("哇啊啊—！") + glowing canister charge chime
+      _synthesizeMonsterScream(audioCtx, now, {
+        baseFreq: 480,
+        peakFreq: 1220,
+        endFreq: 860,
+        duration: 0.5,
+        volume: 0.1,
+        vibratoRate: 16,
+        vibratoDepth: 45,
+      });
+      const chime = audioCtx.createOscillator();
+      const chimeGain = audioCtx.createGain();
+      chime.type = "sine";
+      chime.frequency.setValueAtTime(784, now + 0.38);
+      chime.frequency.exponentialRampToValueAtTime(1174.66, now + 0.58);
+      chimeGain.gain.setValueAtTime(0.001, now + 0.38);
+      chimeGain.gain.linearRampToValueAtTime(0.055, now + 0.41);
+      chimeGain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+      chime.connect(chimeGain);
+      chimeGain.connect(audioCtx.destination);
+      chime.start(now + 0.38);
+      chime.stop(now + 0.64);
     } else if (kind === "2319") {
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(660, now);
-      osc.frequency.setValueAtTime(490, now + 0.12);
-      osc.frequency.setValueAtTime(660, now + 0.24);
-      gain.gain.setValueAtTime(0.055, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
-      osc.start(now);
-      osc.stop(now + 0.39);
+      // CODE 23-19 frantic double startled shriek!
+      _synthesizeMonsterScream(audioCtx, now, {
+        baseFreq: 620,
+        peakFreq: 1380,
+        endFreq: 920,
+        duration: 0.24,
+        volume: 0.095,
+        vibratoRate: 20,
+        vibratoDepth: 55,
+      });
+      _synthesizeMonsterScream(audioCtx, now + 0.26, {
+        baseFreq: 560,
+        peakFreq: 1460,
+        endFreq: 780,
+        duration: 0.32,
+        volume: 0.1,
+        vibratoRate: 22,
+        vibratoDepth: 62,
+      });
     } else {
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(620, now);
-      osc.frequency.exponentialRampToValueAtTime(880, now + 0.09);
-      gain.gain.setValueAtTime(0.06, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-      osc.start(now);
-      osc.stop(now + 0.15);
+      // Playful quick cartoon startled yelp ("呀—！") on door/tab action
+      _synthesizeMonsterScream(audioCtx, now, {
+        baseFreq: 560,
+        peakFreq: 1060,
+        endFreq: 780,
+        duration: 0.22,
+        volume: 0.075,
+        vibratoRate: 14,
+        vibratoDepth: 32,
+      });
     }
   } catch {
     /* ignore Web Audio restrictions */
@@ -651,15 +769,18 @@ function initMonsters3DInteractions() {
   initOverheadDoorVault();
   initConveyorControls();
 
-  // SFX Toggle
+  // SFX Toggle (Monsters, Inc. Scream Canister SFX)
   $("#btn-sfx-toggle")?.addEventListener("click", (e) => {
     sfxEnabled = !sfxEnabled;
     const btn = e.currentTarget;
     btn.setAttribute("aria-pressed", String(sfxEnabled));
-    btn.textContent = sfxEnabled ? "🔊 音效開" : "🔇 音效";
+    btn.textContent = sfxEnabled ? "😱 尖叫開" : "🔇 尖叫音效";
     if (sfxEnabled) playFactoryTone("surge");
-    showToast(sfxEnabled ? "🔊 已開啟怪獸工廠互動合成音效" : "🔇 已關閉工廠音效");
+    showToast(sfxEnabled ? "😱 已開啟怪獸電力公司尖叫聲能量瓶音效！" : "🔇 已關閉尖叫音效");
   });
+
+  // Daily Laugh Floor Joke Deck (1,000+ unique jokes, never repeats across site opens/closes)
+  initDailyJokeDeck();
 
   // CODE 23-19 Easter Egg & Hero Belt Jump
   $("#btn-trigger-2319")?.addEventListener("click", () => {
@@ -6699,6 +6820,85 @@ function bindReviewAndReportEvents() {
     } catch {
       showToast("剪貼簿權限受限，請改用匯出 HTML / Word", true);
     }
+  });
+}
+
+/* =========================================================================
+ * Laugh Floor Daily Joke Deck (1,000+ Unique Jokes, Non-Repeating Across Opens)
+ * ========================================================================= */
+const LS_JOKE_DECK_KEY = "pubstat_joke_deck_v1";
+
+function _shuffleIndices(n, avoidFirstIdx = -1) {
+  const arr = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  if (n > 1 && arr[0] === avoidFirstIdx) {
+    [arr[0], arr[1]] = [arr[1], arr[0]];
+  }
+  return arr;
+}
+
+function drawNextNonRepeatingJoke() {
+  const bank = Array.isArray(window.PUBSTAT_JOKES) && window.PUBSTAT_JOKES.length
+    ? window.PUBSTAT_JOKES
+    : ["笑一個吧:) 今天的統計檢定也會順順利利！"];
+  const n = bank.length;
+  let stateObj = null;
+
+  try {
+    const raw = localStorage.getItem(LS_JOKE_DECK_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.order) && parsed.order.length === n && typeof parsed.cursor === "number") {
+        stateObj = parsed;
+      }
+    }
+  } catch {
+    stateObj = null;
+  }
+
+  if (!stateObj) {
+    stateObj = { order: _shuffleIndices(n), cursor: 0, lastIdx: -1 };
+  }
+
+  if (stateObj.cursor >= n) {
+    stateObj.order = _shuffleIndices(n, stateObj.lastIdx);
+    stateObj.cursor = 0;
+  }
+
+  const jokeIdx = stateObj.order[stateObj.cursor];
+  const shownNum = stateObj.cursor + 1;
+  stateObj.cursor += 1;
+  stateObj.lastIdx = jokeIdx;
+
+  try {
+    localStorage.setItem(LS_JOKE_DECK_KEY, JSON.stringify(stateObj));
+  } catch {
+    /* ignore storage quota errors */
+  }
+
+  return { text: bank[jokeIdx], shownNum, total: n };
+}
+
+function renderDailyJoke({ notify = false } = {}) {
+  const textEl = $("#daily-joke-text");
+  const counterEl = $("#daily-joke-counter");
+  if (!textEl) return;
+  const item = drawNextNonRepeatingJoke();
+  textEl.textContent = item.text;
+  if (counterEl) counterEl.textContent = `第 ${item.shownNum} / ${item.total} 則`;
+  if (notify) {
+    playFactoryTone("chime");
+    setEnergyLevel(Math.min(100, currentEnergyPct + 4));
+  }
+}
+
+function initDailyJokeDeck() {
+  renderDailyJoke({ notify: false });
+  $("#btn-next-joke")?.addEventListener("click", () => {
+    renderDailyJoke({ notify: true });
   });
 }
 

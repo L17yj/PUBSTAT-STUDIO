@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PubStat Studio｜怪獸電力公司 1:1 驚嚇樓層生統工作台</title>
+  <title>PubStat Studio｜笑一個吧:)</title>
   <link rel="icon" type="image/png" href="static/assets/mi_logo.png" />
   <link rel="shortcut icon" type="image/webp" href="static/assets/mi_logo.webp" />
   <link rel="apple-touch-icon" href="static/assets/mi_logo.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chiron-hei-hk-webfont@latest/css/vf.css" />
-  <link rel="stylesheet" href="static/styles.css?v=pages8" />
+  <link rel="stylesheet" href="static/styles.css?v=pages9" />
 </head>
 <body>
   <!-- Industrial Scare Floor progress bar -->
@@ -132,8 +132,8 @@
         </nav>
 
         <div class="topbar-prefs">
-          <button type="button" id="btn-sfx-toggle" class="sfx-chip" title="開啟／關閉工廠機械與能量瓶音效" aria-pressed="false">
-            🔇 音效
+          <button type="button" id="btn-sfx-toggle" class="sfx-chip" title="開啟／關閉怪獸電力公司尖叫聲能量瓶音效" aria-pressed="false">
+            🔇 尖叫音效
           </button>
 
           <label class="auto-chip" title="匯入資料後自動開啟門站轉場並進入統計推論站">
@@ -1782,14 +1782,23 @@
 
     <footer class="site-footer">
       <div class="footer-inner">
-        <div><strong>PUBSTAT STUDIO</strong>｜怪獸電力公司 1:1 驚嚇樓層生統工作台</div>
-        <div>執行站點（<code id="footer-host-label">127.0.0.1:8000</code>）· 每位訪客獨立隔離工作區 · 演算法對標 SPSS / GraphPad Prism / R</div>
+        <div class="daily-joke-strip" id="daily-joke-bar" role="region" aria-label="每日笑話">
+          <span class="daily-joke-pill">😄 笑一個吧:) · 每日笑話 <span id="daily-joke-counter"></span></span>
+          <span class="daily-joke-text" id="daily-joke-text">正在從笑聲樓層取出今天的專屬笑話...</span>
+          <button type="button" id="btn-next-joke" class="btn btn-gold btn-xs">換一則 😆</button>
+        </div>
+        <div class="footer-meta-row">
+          <div><strong>PUBSTAT STUDIO</strong>｜笑一個吧:)</div>
+          <div>執行站點（<code id="footer-host-label">127.0.0.1:8000</code>）· 每位訪客獨立隔離工作區 · 演算法對標 SPSS / GraphPad Prism / R</div>
+        </div>
+        <div class="footer-made-by">made by 🌷</div>
       </div>
     </footer>
   </main>
 
   <div id="toast" class="toast"></div>
-  <script src="static/pyodide-bridge.js?v=pages8"></script>
-  <script src="static/app.js?v=pages8"></script>
+  <script src="static/jokes_db.js?v=pages9"></script>
+  <script src="static/pyodide-bridge.js?v=pages9"></script>
+  <script src="static/app.js?v=pages9"></script>
 </body>
 </html>
