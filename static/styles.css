@@ -3408,7 +3408,6 @@ th.num, td.num {
 }
 
 .col-exclusion-card.is-dropped .col-ex-name {
-  text-decoration: line-through;
   color: var(--danger-red);
 }
 

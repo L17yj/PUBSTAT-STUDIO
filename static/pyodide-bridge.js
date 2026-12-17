@@ -98,7 +98,7 @@ except Exception:
 `);
 
     setStatus("🚪 解開 PubStat Studio 分析核心 …");
-    const bundleUrl = new URL("static/py/pubstat_core.zip?v=pages2", document.baseURI).href;
+    const bundleUrl = new URL("static/py/pubstat_core.zip?v=pages3", document.baseURI).href;
     const bundleResp = await nativeFetch(bundleUrl, { cache: "no-cache" });
     if (!bundleResp.ok) throw new Error(`找不到分析核心套件 (${bundleResp.status})`);
     pyodide.unpackArchive(await bundleResp.arrayBuffer(), "zip", { extractDir: HOME });

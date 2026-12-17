@@ -3063,61 +3063,44 @@ async function initApp() {
   });
 
   $("#btn-drop-missing-cols")?.addEventListener("click", () => {
-    const rawCols = state.dataset?.all_raw_columns || [];
+    const rawCols = state.dataset?.all_raw_columns || state.dataset?.columns || [];
     const candidates = rawCols.filter((c) => c.missing_count > 0).map((c) => c.name);
     if (!candidates.length) {
       showToast("目前所有欄目皆無遺漏值");
       return;
     }
-    if (candidates.length >= rawCols.length) {
-      showToast("所有欄目皆含遺漏，請手動取消至少一個欲保留的欄目", true);
-      candidates.pop();
-    }
     state.droppedColsDraft = new Set(candidates);
     renderColumnExclusionGrid();
-    showToast(`已勾選 ${candidates.length} 個含遺漏欄目，請按「套用欄目剔除」確認`);
+    const estRows = estimateRowsDroppedByCols(state.droppedColsDraft);
+    showToast(`已勾選 ${candidates.length} 個含遺漏欄目（預計刪除 ${estRows} 列），請按「套用缺失值刪列」確認`);
   });
 
   $("#btn-drop-high-missing-cols")?.addEventListener("click", () => {
-    const rawCols = state.dataset?.all_raw_columns || [];
+    const rawCols = state.dataset?.all_raw_columns || state.dataset?.columns || [];
     const candidates = rawCols.filter((c) => c.missing_pct >= 10).map((c) => c.name);
     if (!candidates.length) {
       showToast("目前沒有遺漏率 ≥ 10% 的高遺漏欄目");
       return;
     }
-    if (candidates.length >= rawCols.length) candidates.pop();
     state.droppedColsDraft = new Set(candidates);
     renderColumnExclusionGrid();
-    showToast(`已勾選 ${candidates.length} 個高遺漏欄目（≥10%），請按「套用欄目剔除」確認`);
-  });
-
-  $("#btn-drop-id-const-cols")?.addEventListener("click", () => {
-    const rawCols = state.dataset?.all_raw_columns || [];
-    const candidates = rawCols.filter((c) => c.role === "id" || c.n_unique <= 1).map((c) => c.name);
-    if (!candidates.length) {
-      showToast("目前未偵測到 ID 或常數欄目");
-      return;
-    }
-    if (candidates.length >= rawCols.length) candidates.pop();
-    state.droppedColsDraft = new Set([...(state.droppedColsDraft || []), ...candidates]);
-    renderColumnExclusionGrid();
-    showToast(`已勾選 ${candidates.length} 個 ID／常數欄目，請按「套用欄目剔除」確認`);
+    const estRows = estimateRowsDroppedByCols(state.droppedColsDraft);
+    showToast(`已勾選 ${candidates.length} 個高遺漏欄目（預計刪除 ${estRows} 列），請按「套用缺失值刪列」確認`);
   });
 
   $("#btn-restore-all-cols")?.addEventListener("click", () => {
     state.droppedColsDraft = new Set();
     renderColumnExclusionGrid();
-    configureDataset({ dropped_columns: [] });
+    configureDataset({ missing_strategy: "pairwise", missing_columns: [], dropped_columns: [] });
   });
 
   const applyDroppedColumns = () => {
-    const rawCols = state.dataset?.all_raw_columns || [];
-    const dropped = Array.from(state.droppedColsDraft || []);
-    if (rawCols.length > 0 && dropped.length >= rawCols.length) {
-      showToast("請至少保留 1 個分析欄目！", true);
-      return;
+    const selectedCols = Array.from(state.droppedColsDraft || []);
+    if (selectedCols.length === 0) {
+      configureDataset({ missing_strategy: "pairwise", missing_columns: [], dropped_columns: [] });
+    } else {
+      configureDataset({ missing_strategy: "drop_rows", missing_columns: selectedCols, dropped_columns: [] });
     }
-    configureDataset({ dropped_columns: dropped });
   };
   $("#btn-apply-dropped-cols")?.addEventListener("click", applyDroppedColumns);
   $("#btn-apply-dropped-cols-inline")?.addEventListener("click", applyDroppedColumns);
@@ -3281,9 +3264,9 @@ function onDatasetLoaded(data, resetStats = true) {
   const rep = data.missing_report;
   $("#missing-strategy").value = rep.strategy;
 
-  // Render Data Health Check Summary + Custom Column Exclusion + Custom Row Deletion Picker
+  // Render Data Health Check Summary + Column-Scoped Missing-Row Deletion Picker + Custom Row Deletion
   state.customDropDraft = new Set(data.custom_drop_rows || []);
-  state.droppedColsDraft = new Set(data.dropped_columns || []);
+  state.droppedColsDraft = new Set(rep.strategy === "drop_rows" ? (rep.target_missing_columns || data.missing_columns || []) : []);
   if (resetStats) {
     state.colExclusionSearch = "";
     state.colExclusionFilter = "all";
@@ -3317,7 +3300,10 @@ function onDatasetLoaded(data, resetStats = true) {
   if (rep.rows_removed > 0) {
     const droppedNums = (rep.dropped_row_numbers || []).slice(0, 15).join(", ");
     const droppedSuffix = (rep.dropped_row_numbers || []).length > 15 ? "…" : "";
-    bannerHtml += ` 已排除 <strong>${rep.rows_removed}</strong> 列（原始 ${rep.rows_before} 列 → 納入 ${rep.rows_after} 列${droppedNums ? `；排除列號：#${droppedNums}${droppedSuffix}` : ""}）。`;
+    const targetColsTxt = (rep.target_missing_columns || []).length
+      ? `依指定欄目（${rep.target_missing_columns.map((c) => esc(c)).join("、")}）`
+      : "";
+    bannerHtml += ` ${targetColsTxt}已排除 <strong>${rep.rows_removed}</strong> 列（原始 ${rep.rows_before} 列 → 納入 ${rep.rows_after} 列，所有欄目完整保留${droppedNums ? `；排除列號：#${droppedNums}${droppedSuffix}` : ""}）。`;
   }
   if (rep.total_imputed_cells > 0) {
     const details = Object.entries(rep.imputed_cells_by_column)
@@ -3449,6 +3435,16 @@ function renderDataHealthPanel(hc) {
   `;
 }
 
+function estimateRowsDroppedByCols(selectedColSet) {
+  const diags = state.dataset?.health_check?.row_diagnostics || [];
+  if (!selectedColSet || selectedColSet.size === 0) return 0;
+  let count = 0;
+  for (const r of diags) {
+    if ((r.missing_cols || []).some((c) => selectedColSet.has(c))) count += 1;
+  }
+  return count;
+}
+
 function updateNavHealthBadge(data, totalMissing) {
   const badge = $("#nav-health-badge");
   if (!badge) return;
@@ -3456,12 +3452,12 @@ function updateNavHealthBadge(data, totalMissing) {
     badge.classList.add("hidden");
     return;
   }
-  const droppedCnt = (data.dropped_columns || []).length;
+  const rowsRemoved = data.missing_report?.rows_removed || 0;
   badge.classList.remove("hidden", "is-clean");
   if (totalMissing > 0) {
     badge.textContent = `缺 ${totalMissing}`;
-  } else if (droppedCnt > 0) {
-    badge.textContent = `剔 ${droppedCnt} 欄`;
+  } else if (rowsRemoved > 0) {
+    badge.textContent = `刪 ${rowsRemoved} 列`;
     badge.classList.add("is-clean");
   } else {
     badge.textContent = "OK";
@@ -3473,24 +3469,23 @@ function updateNavHealthBadge(data, totalMissing) {
 function renderHealthLiveStrip(data) {
   const strip = $("#health-live-strip");
   if (!strip || !data) return;
-  const rawColsCount = data.raw_n_cols || (data.all_raw_columns || data.columns || []).length;
-  const droppedCount = (data.dropped_columns || []).length;
+  const rowsRemoved = data.missing_report?.rows_removed || 0;
   const remainingMissing = (data.columns || []).reduce((acc, c) => acc + c.missing_count, 0);
   strip.innerHTML = `
     <div class="metric-box">
-      <div class="metric-label">目前分析樣本列數</div>
+      <div class="metric-label">目前納入分析樣本列數</div>
       <div class="metric-value">${data.n_rows} <span style="font-size:0.82rem; font-weight:600; color:var(--ink-light);">/ ${data.raw_n_rows} 列</span></div>
     </div>
     <div class="metric-box">
-      <div class="metric-label">目前保留分析欄目</div>
-      <div class="metric-value">${data.n_cols} <span style="font-size:0.82rem; font-weight:600; color:var(--ink-light);">/ ${rawColsCount} 欄</span></div>
+      <div class="metric-label">分析總欄目數（全數保留）</div>
+      <div class="metric-value">${data.n_cols} 欄</div>
     </div>
     <div class="metric-box">
-      <div class="metric-label">已自訂剔除欄目</div>
-      <div class="metric-value" style="color:${droppedCount > 0 ? "var(--danger-red)" : "var(--ink)"};">${droppedCount}</div>
+      <div class="metric-label">已排除含缺失樣本列</div>
+      <div class="metric-value" style="color:${rowsRemoved > 0 ? "var(--danger-red)" : "var(--ink)"};">${rowsRemoved}</div>
     </div>
     <div class="metric-box">
-      <div class="metric-label">保留欄目剩餘遺漏格數</div>
+      <div class="metric-label">剩餘遺漏值格數</div>
       <div class="metric-value" style="color:${remainingMissing > 0 ? "#b86b00" : "var(--mi-green)"};">${remainingMissing}</div>
     </div>
   `;
@@ -3502,14 +3497,19 @@ function updateColExclusionDirtyBanner() {
   const countEl = $("#dropped-cols-count");
   if (!state.dataset) return;
   const draft = state.droppedColsDraft || new Set();
-  const applied = new Set(state.dataset.dropped_columns || []);
+  const rep = state.dataset.missing_report || {};
+  const applied = new Set(rep.strategy === "drop_rows" ? (rep.target_missing_columns || state.dataset.missing_columns || []) : []);
   if (countEl) countEl.textContent = String(draft.size);
 
+  const estRows = estimateRowsDroppedByCols(draft);
   const isDirty = draft.size !== applied.size || Array.from(draft).some((c) => !applied.has(c));
   if (bar && txt) {
     if (isDirty) {
       bar.classList.remove("hidden");
-      txt.textContent = `尚有未套用變更：目前勾選剔除 ${draft.size} 欄（原本已套用 ${applied.size} 欄），請點右側「立即套用變更」正式生效。`;
+      txt.textContent =
+        draft.size > 0
+          ? `尚有未套用變更：已勾選 ${draft.size} 個欄目（預計將這 ${draft.size} 欄含缺失值的 ${estRows} 列整列刪除，所有欄目皆保留），請點右側「立即套用刪列」生效。`
+          : `尚有未套用變更：已取消全部勾選（將還原保留全部原始資料列），請點右側「立即套用刪列」生效。`;
     } else {
       bar.classList.add("hidden");
     }
@@ -3545,11 +3545,11 @@ function renderColumnExclusionGrid() {
       const isDrop = draft.has(c.name);
       const missBadge =
         c.missing_count > 0
-          ? `<span class="badge ${c.missing_pct >= 10 ? "badge-red" : "badge-amber"}">遺漏 ${c.missing_count} (${c.missing_pct}%)</span>`
+          ? `<span class="badge ${c.missing_pct >= 10 ? "badge-red" : "badge-amber"}">遺漏 ${c.missing_count} 列 (${c.missing_pct}%)</span>`
           : `<span class="badge badge-green">無遺漏</span>`;
       const stateBadge = isDrop
-        ? `<span class="badge badge-red js-col-state-badge">標記剔除</span>`
-        : `<span class="badge badge-blue js-col-state-badge">保留中</span>`;
+        ? `<span class="badge badge-red js-col-state-badge">刪除此欄缺失列</span>`
+        : `<span class="badge badge-blue js-col-state-badge">保留缺失列</span>`;
       const samples = (c.sample_values || []).slice(0, 4).map((v) => esc(v)).join(" · ");
       return `
         <label class="col-exclusion-card ${isDrop ? "is-dropped" : ""}">
@@ -3586,7 +3586,7 @@ function renderColumnExclusionGrid() {
       const badge = card?.querySelector(".js-col-state-badge");
       if (badge) {
         badge.className = `badge ${cb.checked ? "badge-red" : "badge-blue"} js-col-state-badge`;
-        badge.textContent = cb.checked ? "標記剔除" : "保留中";
+        badge.textContent = cb.checked ? "刪除此欄缺失列" : "保留缺失列";
       }
       updateColExclusionDirtyBanner();
     });

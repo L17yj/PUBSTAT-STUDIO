@@ -8,7 +8,7 @@
   <link rel="shortcut icon" type="image/webp" href="static/assets/mi_logo.webp" />
   <link rel="apple-touch-icon" href="static/assets/mi_logo.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chiron-hei-hk-webfont@latest/css/vf.css" />
-  <link rel="stylesheet" href="static/styles.css?v=pages2" />
+  <link rel="stylesheet" href="static/styles.css?v=pages3" />
 </head>
 <body>
   <!-- Industrial Scare Floor progress bar -->
@@ -906,7 +906,7 @@
         <div id="health-no-data" class="card empty-state">
           <h3>尚未鎖定分析資料門</h3>
           <p class="empty-onboarding-copy">
-            請先匯入研究資料檔（.csv / .xlsx）或載入臨床研究範例，即可在此進行完整資料健檢、<strong>自行挑選要剔除的欄目</strong>、設定缺失值處理與自訂刪除指定列，並匯出清理後的資料檔。
+            請先匯入研究資料檔（.csv / .xlsx）或載入臨床研究範例，即可在此進行完整資料健檢、<strong>勾選指定欄目將其缺失值整列刪除（保留全部欄目）</strong>、設定缺失值處理與自訂刪除指定列，並匯出清理後的資料檔。
           </p>
           <div class="upload-actions">
             <button type="button" class="btn btn-gold js-trigger-upload">🚪 鎖定研究資料檔</button>
@@ -933,21 +933,20 @@
             <div id="data-health-summary" class="health-audit-panel" style="margin-bottom:0;"></div>
           </div>
 
-          <!-- Card 2: Custom Column Exclusion Picker (自行挑選要剔除的欄目) -->
+          <!-- Card 2: Column-Scoped Missing-Row Deletion Picker (勾選欄目 → 該欄目缺失值整列刪除，保留欄目) -->
           <div class="card" id="column-exclusion-panel" style="border-top:4px solid var(--mi-gold);">
             <div class="card-header">
               <div>
-                <h3 class="card-title">2. 自訂剔除欄目區（自行勾選要剔除的欄位）</h3>
+                <h3 class="card-title">2. 自訂欄目缺失值刪列區（勾選欄目 → 將該欄目缺失值整列刪除）</h3>
                 <p class="card-sub">
-                  點選任一欄目卡片標記為「剔除」，再按右側「套用欄目剔除」，即可從統計分析、輸送帶與匯出檔中透明移除；原始資料永遠保留，隨時可取消勾選還原。
+                  勾選下方任一或多個欄目後按「套用缺失值刪列」，系統會將<strong>所勾選欄目中含有缺失值的樣本列整列刪除</strong>，<strong>所有欄目本身皆會完整保留</strong>；原始資料永不破壞，隨時可取消勾選還原全部列。
                 </p>
               </div>
               <div class="custom-drop-quick-actions">
                 <button type="button" id="btn-drop-missing-cols" class="btn btn-secondary btn-xs">一鍵勾選含遺漏欄目</button>
                 <button type="button" id="btn-drop-high-missing-cols" class="btn btn-secondary btn-xs">勾選高遺漏欄目 (≥10%)</button>
-                <button type="button" id="btn-drop-id-const-cols" class="btn btn-secondary btn-xs">勾選 ID／常數欄</button>
-                <button type="button" id="btn-restore-all-cols" class="btn btn-secondary btn-xs">全部還原保留</button>
-                <button type="button" id="btn-apply-dropped-cols" class="btn btn-gold btn-sm">套用欄目剔除（已選 <span id="dropped-cols-count">0</span> 欄）</button>
+                <button type="button" id="btn-restore-all-cols" class="btn btn-secondary btn-xs">清除勾選（還原全部列）</button>
+                <button type="button" id="btn-apply-dropped-cols" class="btn btn-gold btn-sm">套用缺失值刪列（已選 <span id="dropped-cols-count">0</span> 欄）</button>
               </div>
             </div>
 
@@ -955,15 +954,15 @@
               <input type="text" id="col-exclusion-search" class="col-ex-search-input" placeholder="搜尋欄目名稱（支援關鍵字篩選）..." />
               <div class="col-ex-filter-group" id="col-exclusion-filters">
                 <button type="button" class="btn btn-steel btn-xs active-col-filter" data-col-filter="all">全部欄目</button>
-                <button type="button" class="btn btn-secondary btn-xs" data-col-filter="kept">保留中</button>
-                <button type="button" class="btn btn-secondary btn-xs" data-col-filter="dropped">已標記剔除</button>
                 <button type="button" class="btn btn-secondary btn-xs" data-col-filter="missing">僅含遺漏</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-col-filter="dropped">已勾選刪列</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-col-filter="kept">未勾選</button>
               </div>
             </div>
 
             <div id="col-exclusion-dirty-bar" class="col-ex-dirty-bar hidden">
-              <span id="col-exclusion-dirty-text">尚有未套用的欄目剔除變更。</span>
-              <button type="button" id="btn-apply-dropped-cols-inline" class="btn btn-gold btn-xs">立即套用變更</button>
+              <span id="col-exclusion-dirty-text">尚有未套用的欄目缺失值刪列變更。</span>
+              <button type="button" id="btn-apply-dropped-cols-inline" class="btn btn-gold btn-xs">立即套用刪列</button>
             </div>
 
             <div id="column-exclusion-grid" class="col-exclusion-grid"></div>
@@ -1682,7 +1681,7 @@
   </main>
 
   <div id="toast" class="toast"></div>
-  <script src="static/pyodide-bridge.js?v=pages2"></script>
-  <script src="static/app.js?v=pages2"></script>
+  <script src="static/pyodide-bridge.js?v=pages3"></script>
+  <script src="static/app.js?v=pages3"></script>
 </body>
 </html>
