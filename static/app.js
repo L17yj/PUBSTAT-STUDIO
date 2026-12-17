@@ -208,84 +208,54 @@ function _playGlassNote(ctx, freq, startTime, duration, volume = 0.055) {
   osc2.stop(startTime + duration + 0.02);
 }
 
-const BOO_VOICE_LINES = [
-  { text: "Booooo!", pitch: 1.95, rate: 0.92, label: "Booooo!" },
-  { text: "Rrrrrrr!", pitch: 1.85, rate: 1.0, label: "Rrrrrrr!" },
-  { text: "La la la la la!", pitch: 2.0, rate: 1.32, label: "La-la-la-la-la!" },
-];
-let booVoiceCursor = 0;
+const SCREAM_AUDIO_URL = "static/assets/scream_sfx.mp3";
+let screamAudio = null;
+let screamStopTimer = null;
 
-function _pickKidFriendlyVoice() {
-  try {
-    const voices = window.speechSynthesis?.getVoices?.() || [];
-    if (!voices.length) return null;
-    const preferred = [
-      /Google US English/i,
-      /Aria|Jenny|Ana|Zira|Samantha|Karen|Victoria/i,
-      /^en[-_]/i,
-    ];
-    for (const pat of preferred) {
-      const hit = voices.find((v) => pat.test(v.name) || pat.test(v.lang));
-      if (hit) return hit;
-    }
-    return voices[0];
-  } catch {
-    return null;
+function _getScreamAudio() {
+  if (!screamAudio) {
+    screamAudio = new Audio(SCREAM_AUDIO_URL);
+    screamAudio.preload = "auto";
   }
+  return screamAudio;
 }
 
-function _speakBooKidVoice(kind = "chime") {
-  try {
-    if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
-      return false;
+function stopScreamAudio() {
+  clearTimeout(screamStopTimer);
+  if (screamAudio) {
+    try {
+      screamAudio.pause();
+      screamAudio.currentTime = 0;
+    } catch {
+      /* ignore */
     }
-    let line;
-    if (kind === "2319") {
-      line = BOO_VOICE_LINES[0]; // "Booooo!"
-    } else {
-      line = BOO_VOICE_LINES[booVoiceCursor % BOO_VOICE_LINES.length];
-      booVoiceCursor += 1;
-    }
-    window.speechSynthesis.cancel();
-    const utt = new SpeechSynthesisUtterance(line.text);
-    const voice = _pickKidFriendlyVoice();
-    if (voice) utt.voice = voice;
-    utt.lang = "en-US";
-    utt.pitch = line.pitch;
-    utt.rate = line.rate;
-    utt.volume = 0.92;
-    window.speechSynthesis.speak(utt);
-    return true;
-  } catch {
-    return false;
   }
 }
 
 function playFactoryTone(kind = "chime") {
   if (!sfxEnabled) return;
   try {
-    // Primary: adorable kid-like Boo voice ("Booooo!" / "Rrrrrrr!" / "La la la la la!")
-    const spoke = _speakBooKidVoice(kind);
+    const audio = _getScreamAudio();
+    clearTimeout(screamStopTimer);
+    audio.pause();
+    audio.currentTime = 0;
+    audio.volume = kind === "chime" ? 0.65 : 0.88;
+    const p = audio.play();
+    if (p && typeof p.catch === "function") p.catch(() => {});
 
-    // Subtle music-box glass sparkle underneath (very gentle, never harsh)
-    const AudioCtor = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtor) return;
-    if (!audioCtx) audioCtx = new AudioCtor();
-    if (audioCtx.state === "suspended") audioCtx.resume();
-
-    const now = audioCtx.currentTime;
-    if (kind === "surge") {
-      _playGlassNote(audioCtx, 659.25, now, 0.16, spoke ? 0.022 : 0.05);
-      _playGlassNote(audioCtx, 880.0, now + 0.07, 0.22, spoke ? 0.022 : 0.055);
-      _playGlassNote(audioCtx, 1046.5, now + 0.14, 0.3, spoke ? 0.025 : 0.06);
-    } else if (kind === "2319") {
-      _playGlassNote(audioCtx, 587.33, now, 0.14, spoke ? 0.025 : 0.06);
-      _playGlassNote(audioCtx, 783.99, now + 0.1, 0.2, spoke ? 0.025 : 0.06);
-    } else {
-      _playGlassNote(audioCtx, 783.99, now, 0.12, spoke ? 0.018 : 0.042);
+    // On light tab/button clicks play a snappy 1.15s burst; on surge/2319 play the full clip!
+    if (kind === "chime") {
+      screamStopTimer = setTimeout(() => {
+        try {
+          audio.pause();
+          audio.currentTime = 0;
+        } catch {
+          /* ignore */
+        }
+      }, 1150);
     }
   } catch {
-    /* ignore Web Audio restrictions */
+    /* ignore audio playback restrictions */
   }
 }
 
@@ -718,20 +688,15 @@ function initMonsters3DInteractions() {
   initOverheadDoorVault();
   initConveyorControls();
 
-  // Preload browser speech voices for Boo kid-voice SFX
-  if ("speechSynthesis" in window) {
-    window.speechSynthesis.getVoices();
-  }
-
-  // SFX Toggle (Cute Boo Kid-Voice SFX: Booooo / Rrrrrrr / La-la-la-la-la)
+  // SFX Toggle (User's Real Scream MP3)
   $("#btn-sfx-toggle")?.addEventListener("click", (e) => {
     sfxEnabled = !sfxEnabled;
     const btn = e.currentTarget;
     btn.setAttribute("aria-pressed", String(sfxEnabled));
-    btn.textContent = sfxEnabled ? "👧 音效開" : "🔇 音效";
+    btn.textContent = sfxEnabled ? "😱 尖叫開" : "🔇 音效";
     if (sfxEnabled) playFactoryTone("surge");
-    else if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-    showToast(sfxEnabled ? "👧 已開啟小朋友可愛音效（Booooo / Rrrrrrr / La-la-la-la-la）！" : "🔇 已關閉音效");
+    else stopScreamAudio();
+    showToast(sfxEnabled ? "😱 已開啟尖叫回收器真實尖叫音效！" : "🔇 已關閉尖叫音效");
   });
 
   // CODE 23-19 Easter Egg & Hero Belt Jump
