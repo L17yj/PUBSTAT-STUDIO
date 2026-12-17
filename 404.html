@@ -8,7 +8,7 @@
   <link rel="shortcut icon" type="image/webp" href="static/assets/mi_logo.webp" />
   <link rel="apple-touch-icon" href="static/assets/mi_logo.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chiron-hei-hk-webfont@latest/css/vf.css" />
-  <link rel="stylesheet" href="static/styles.css?v=pages1" />
+  <link rel="stylesheet" href="static/styles.css?v=pages2" />
 </head>
 <body>
   <!-- Industrial Scare Floor progress bar -->
@@ -55,9 +55,9 @@
   <div id="menu-backdrop" class="menu-backdrop" aria-hidden="true"></div>
 
   <!-- Hidden Global File Inputs (Data + Optional Official Character/Animation Media) -->
-  <input type="file" id="file-input" accept=".csv,.tsv,.txt,.xlsx,.xls" class="hidden" />
-  <input type="file" id="hero-media-input" accept="video/mp4,video/webm,image/gif,image/webp,image/png,image/jpeg" class="hidden" />
-  <input type="file" id="crew-portrait-input" accept="image/gif,image/webp,video/mp4,video/webm,image/png,image/jpeg" class="hidden" />
+  <input type="file" id="file-input" accept=".csv,.tsv,.txt,.xlsx,.xls" class="sr-file-input" />
+  <input type="file" id="hero-media-input" accept="video/mp4,video/webm,image/gif,image/webp,image/png,image/jpeg" class="sr-file-input" />
+  <input type="file" id="crew-portrait-input" accept="image/gif,image/webp,video/mp4,video/webm,image/png,image/jpeg" class="sr-file-input" />
 
   <!-- ==================================================================== -->
   <!-- 1:1 MONSTERS, INC. SCARE FLOOR RIVETED STEEL CONTROL HEADER (2-TIER) -->
@@ -122,6 +122,13 @@
               期刊繪圖室 <span class="caret">▾</span>
             </button>
           </div>
+
+          <button type="button" class="nav-link" data-tab="review">
+            資料檢視區
+            <span id="nav-review-badge" class="nav-mini-badge is-clean hidden">0</span>
+          </button>
+
+          <button type="button" class="nav-link" data-tab="report">分析報告區</button>
         </nav>
 
         <div class="topbar-prefs">
@@ -223,6 +230,16 @@
             <span class="mega-item-name">簡單線性迴歸（OLS Regression）</span>
             <span class="mega-item-desc">斜率／截距 95% CI、R²、模型 F 檢定與殘差常態檢核</span>
           </button>
+
+          <div class="mega-col-title" style="margin-top:0.85rem;">存活分析（Survival Analysis）</div>
+          <button type="button" class="mega-item" data-select-test="kaplan_meier">
+            <span class="mega-item-name">Kaplan-Meier 存活曲線與 Log-Rank 檢定</span>
+            <span class="mega-item-desc">Product-Limit 估計、中位存活 95% CI、RMST 與 Mantel-Cox 檢定</span>
+          </button>
+          <button type="button" class="mega-item" data-select-test="cox_ph">
+            <span class="mega-item-name">Cox 比例風險迴歸（Cox PH Regression）</span>
+            <span class="mega-item-desc">Breslow 估計、風險比 HR (95% CI)、C-index 與 Schoenfeld 假設檢核</span>
+          </button>
         </div>
 
         <div class="mega-col mega-col-history">
@@ -283,6 +300,10 @@
           <button type="button" class="mega-item" data-select-plot="hist_kde">
             <span class="mega-item-name">直方圖與核密度曲線（Histogram + KDE）</span>
             <span class="mega-item-desc">檢視連續變項分布形態與偏態特徵</span>
+          </button>
+          <button type="button" class="mega-item" data-select-plot="km_curve">
+            <span class="mega-item-name">Kaplan-Meier 存活曲線（KM Curve）</span>
+            <span class="mega-item-desc">階梯式存活曲線、95% CI 帶、設限標記 (+) 與 Log-Rank p 值</span>
           </button>
         </div>
 
@@ -1075,6 +1096,10 @@
                   <option value="correlation">相關係數分析（Pearson / Spearman / Kendall）</option>
                   <option value="linear_regression">簡單線性迴歸分析（OLS Regression）</option>
                 </optgroup>
+                <optgroup label="存活分析（Kaplan-Meier / Cox PH）">
+                  <option value="kaplan_meier">Kaplan-Meier 存活曲線與 Log-Rank 檢定</option>
+                  <option value="cox_ph">Cox 比例風險迴歸（Cox PH Model）</option>
+                </optgroup>
               </select>
             </div>
 
@@ -1173,6 +1198,7 @@
                     <option value="stacked_bar">百分比堆疊長條圖（100% Stacked Bar）</option>
                     <option value="grouped_bar">分組計數長條圖（Grouped Count Bar）</option>
                     <option value="hist_kde">直方圖與核密度曲線（Histogram + KDE）</option>
+                    <option value="km_curve">Kaplan-Meier 存活曲線圖（KM Curve + Log-Rank）</option>
                   </select>
                 </div>
                 <div class="form-row">
@@ -1474,9 +1500,173 @@
                 向量 SVG 匯出已啟用 <code>svg.fonttype = 'none'</code>，字元保留可編輯文字物件供 Illustrator / Inkscape 後製。
               </div>
               <div class="export-actions">
+                <button type="button" id="btn-add-plot-to-report" class="btn btn-teal">＋ 加入分析報告</button>
                 <button type="button" id="btn-download-png" class="btn btn-gold">⬇ 匯出高解析 PNG</button>
                 <button type="button" id="btn-download-svg" class="btn btn-steel">匯出可編輯向量 SVG</button>
               </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- PAGE 4: DATASET ANALYSIS REVIEW HUB (資料檢視區)                  -->
+    <!-- ================================================================ -->
+    <section id="tab-review" class="tab-panel">
+      <div class="page-wrap">
+        <div class="chapter-header">
+          <div>
+            <div class="editorial-tag">STATION F-04 · UNIFIED DATASET ANALYSIS REVIEW HUB</div>
+            <h2 class="chapter-title">資料檢視區（同一份資料之全部檢定與圖表彙整）</h2>
+          </div>
+          <div class="chapter-actions" style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+            <select id="review-dataset-select" style="min-width:220px; width:auto;" aria-label="切換檢視之資料集"></select>
+            <button type="button" id="btn-review-refresh" class="btn btn-secondary btn-sm">重新整理彙整</button>
+            <button type="button" id="btn-review-goto-report" class="btn btn-gold btn-sm">前往分析報告區 →</button>
+          </div>
+        </div>
+
+        <div id="review-no-data" class="card empty-state">
+          <h3>尚未鎖定任何研究資料集</h3>
+          <p class="empty-onboarding-copy">
+            匯入資料並執行任意統計檢定或繪圖後，系統會自動將<strong>同一份資料集</strong>所執行的所有檢定報表、圖表與清理紀錄集中彙整於此區，方便您一站回顧並自由勾選納入「分析報告區」。
+          </p>
+          <div class="upload-actions">
+            <button type="button" class="btn btn-gold js-trigger-upload">🚪 鎖定研究資料檔</button>
+            <button type="button" class="btn btn-teal js-trigger-sample">🧪 載入臨床研究範例資料集</button>
+          </div>
+        </div>
+
+        <div id="review-workspace" class="hidden">
+          <div id="review-dataset-metrics" class="metric-grid"></div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">本資料集之完整分析清單</h3>
+                <p class="card-sub">可檢視每次統計檢定的完整報表與參數，或勾選「納入分析報告」一鍵整理進分析報告區。</p>
+              </div>
+              <div class="col-ex-filter-group" id="review-category-filters">
+                <button type="button" class="btn btn-steel btn-xs" data-review-cat="all">全部紀錄</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-review-cat="stats">僅統計檢定</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-review-cat="plot">僅圖表匯出</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-review-cat="configure">僅資料清理</button>
+                <button type="button" id="btn-review-add-all-stats" class="btn btn-gold btn-xs">＋ 全部檢定納入報告</button>
+              </div>
+            </div>
+
+            <div id="review-operations-grid" class="review-ops-grid"></div>
+          </div>
+
+          <!-- Inline Detailed Snapshot Viewer -->
+          <div id="review-detail-card" class="card hidden" style="border-top:4px solid var(--mi-teal);">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title" id="review-detail-title">檢定報表詳情</h3>
+                <p class="card-sub" id="review-detail-meta"></p>
+              </div>
+              <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+                <button type="button" id="btn-review-detail-add-report" class="btn btn-gold btn-xs">＋ 納入分析報告</button>
+                <button type="button" id="btn-review-detail-open-stats" class="btn btn-teal btn-xs">帶回統計推論站</button>
+                <button type="button" id="btn-review-detail-close" class="btn btn-secondary btn-xs">關閉預覽</button>
+              </div>
+            </div>
+            <div id="review-detail-body"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- PAGE 5: CUSTOMIZABLE ANALYSIS REPORT STUDIO (分析報告區)          -->
+    <!-- ================================================================ -->
+    <section id="tab-report" class="tab-panel">
+      <div class="page-wrap">
+        <div class="chapter-header">
+          <div>
+            <div class="editorial-tag">STATION F-05 · EDITABLE BIOSTATISTICS REPORT BUILDER</div>
+            <h2 class="chapter-title">分析報告區（可自由調整、編排與匯出完整論文級報告）</h2>
+          </div>
+          <div class="chapter-actions" style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <button type="button" id="btn-report-sync-all" class="btn btn-teal btn-sm">＋ 匯入本資料集全部檢定</button>
+            <button type="button" id="btn-report-add-note" class="btn btn-secondary btn-sm">＋ 新增自訂段落</button>
+            <button type="button" id="btn-report-export-word" class="btn btn-gold btn-sm">⬇ 匯出 Word (.doc)</button>
+            <button type="button" id="btn-report-export-html" class="btn btn-steel btn-sm">⬇ 匯出 HTML 報告</button>
+            <button type="button" id="btn-report-copy-md" class="btn btn-secondary btn-sm">複製 Markdown</button>
+            <button type="button" id="btn-report-print" class="btn btn-secondary btn-sm">列印 / 存成 PDF</button>
+          </div>
+        </div>
+
+        <div id="report-no-data" class="card empty-state">
+          <h3>尚未鎖定分析資料集</h3>
+          <p class="empty-onboarding-copy">
+            請先匯入研究資料並執行檢定，即可在「分析報告區」自由調整報告標題、作者、研究方法與結論，編排各檢定小節順序、改寫解讀文字並一鍵匯出 Word／HTML／PDF 報告。
+          </p>
+          <div class="upload-actions">
+            <button type="button" class="btn btn-gold js-trigger-upload">🚪 鎖定研究資料檔</button>
+            <button type="button" class="btn btn-teal js-trigger-sample">🧪 載入臨床研究範例資料集</button>
+          </div>
+        </div>
+
+        <div id="report-workspace" class="report-builder-grid hidden">
+          <!-- Left: Editable Report Configuration & Section Composer -->
+          <div class="report-editor-col">
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title">1. 報告基本資訊與章節文字（皆可直接修改）</h3>
+                <button type="button" id="btn-report-auto-methods" class="btn btn-secondary btn-xs">自動撰寫 Methods</button>
+              </div>
+              <div class="form-group">
+                <label class="field-label" for="report-title-input">報告主標題</label>
+                <input type="text" id="report-title-input" placeholder="例如：臨床試驗治療組別成效與存活分析報告" />
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="field-label" for="report-author-input">作者／研究單位</label>
+                  <input type="text" id="report-author-input" placeholder="例如：生統研究團隊" />
+                </div>
+                <div class="form-group">
+                  <label class="field-label" for="report-date-input">報告日期</label>
+                  <input type="text" id="report-date-input" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="field-label" for="report-background-input">研究背景與資料清理摘要</label>
+                <textarea id="report-background-input" rows="3" placeholder="說明研究目的、樣本納入條件與缺失值處置方式..."></textarea>
+              </div>
+              <div class="form-group">
+                <label class="field-label" for="report-methods-input">統計分析方法（Statistical Methods）</label>
+                <textarea id="report-methods-input" rows="3" placeholder="可點擊右上角「自動撰寫 Methods」依已納入檢定自動產生..."></textarea>
+              </div>
+              <div class="form-group">
+                <label class="field-label" for="report-conclusion-input">綜合討論與研究結論（Conclusion）</label>
+                <textarea id="report-conclusion-input" rows="3" placeholder="撰寫主要統計發現與臨床／實務意義..."></textarea>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">2. 已納入之分析與圖表區塊（可排序、編輯與開關表格）</h3>
+                  <p class="card-sub">所有修改皆會即時更新右側預覽並自動儲存於本機瀏覽器。</p>
+                </div>
+                <button type="button" id="btn-report-clear-sections" class="btn btn-secondary btn-xs">清空區塊</button>
+              </div>
+              <div id="report-sections-editor" class="report-sections-list"></div>
+            </div>
+          </div>
+
+          <!-- Right: Live Publication-Grade 3-Line-Table Report Preview -->
+          <div class="report-preview-col">
+            <div class="card report-preview-shell">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">即時報告預覽（出版級三線表排版）</h3>
+                  <p class="card-sub">匯出 Word / HTML / PDF 時將完整保留以下章節、文字、三線表與附圖。</p>
+                </div>
+              </div>
+              <div id="report-live-preview" class="report-paper"></div>
             </div>
           </div>
         </div>
@@ -1492,7 +1682,7 @@
   </main>
 
   <div id="toast" class="toast"></div>
-  <script src="static/pyodide-bridge.js?v=pages1"></script>
-  <script src="static/app.js?v=pages1"></script>
+  <script src="static/pyodide-bridge.js?v=pages2"></script>
+  <script src="static/app.js?v=pages2"></script>
 </body>
 </html>

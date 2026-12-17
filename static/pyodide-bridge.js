@@ -9,6 +9,9 @@
   const PERSIST_DIR = `${HOME}/data/uploads`;
   const nativeFetch = window.fetch.bind(window);
 
+  let engineReadyFlag = false;
+  let persistChain = Promise.resolve();
+
   // ---------- Non-blocking engine status pill ----------
   function ensurePill() {
     let pill = document.getElementById("py-engine-pill");
@@ -17,7 +20,7 @@
     pill.id = "py-engine-pill";
     pill.setAttribute("role", "status");
     pill.style.cssText = [
-      "position:fixed", "left:18px", "bottom:18px", "z-index:9990", "max-width:360px",
+      "position:fixed", "left:18px", "bottom:18px", "z-index:9990", "max-width:390px",
       "padding:10px 14px", "border-radius:9px", "font:600 13px/1.45 'Microsoft JhengHei',sans-serif",
       "color:#f4f8fb", "background:linear-gradient(135deg,#192938,#273e54)",
       "border:1px solid rgba(245,195,60,.55)", "box-shadow:0 12px 30px rgba(0,0,0,.35)",
@@ -26,13 +29,21 @@
     (document.body || document.documentElement).appendChild(pill);
     return pill;
   }
+
   function setStatus(text, done = false, isError = false) {
     const show = () => {
       const pill = ensurePill();
       pill.textContent = text;
       pill.style.opacity = "1";
-      if (isError) pill.style.background = "linear-gradient(135deg,#b52e24,#821d16)";
-      if (done) setTimeout(() => { pill.style.opacity = "0"; setTimeout(() => pill.remove(), 500); }, 2600);
+      pill.style.background = isError
+        ? "linear-gradient(135deg,#b52e24,#821d16)"
+        : "linear-gradient(135deg,#192938,#273e54)";
+      if (done) {
+        setTimeout(() => {
+          pill.style.opacity = "0";
+          setTimeout(() => pill.remove(), 500);
+        }, 3000);
+      }
     };
     if (document.body) show();
     else document.addEventListener("DOMContentLoaded", show, { once: true });
@@ -52,19 +63,23 @@
   let pyodide = null;
   let handleFn = null;
 
-  async function syncPersist(populate) {
-    if (!pyodide) return;
-    await new Promise((resolve) => {
-      try {
-        pyodide.FS.syncfs(populate, () => resolve());
-      } catch {
-        resolve();
-      }
-    });
+  function syncPersist(populate) {
+    if (!pyodide) return Promise.resolve();
+    persistChain = persistChain.then(
+      () =>
+        new Promise((resolve) => {
+          try {
+            pyodide.FS.syncfs(populate, () => resolve());
+          } catch {
+            resolve();
+          }
+        })
+    );
+    return persistChain;
   }
 
   const ready = (async () => {
-    setStatus("⚙️ 正在啟動瀏覽器內 Python 統計引擎（首次約 20–60 秒，之後會快取）…");
+    setStatus("⚙️ 正在啟動瀏覽器內 Python 統計引擎（首次約 20–45 秒，之後會快取）…");
     await loadScript(`${PYODIDE_BASE}pyodide.js`);
     pyodide = await window.loadPyodide({ indexURL: PYODIDE_BASE });
 
@@ -72,12 +87,20 @@
     await pyodide.loadPackage(["numpy", "pandas", "scipy", "statsmodels", "matplotlib", "micropip"]);
 
     setStatus("🎨 安裝 Seaborn 與 Excel 讀寫模組 …");
-    const micropip = pyodide.pyimport("micropip");
-    await micropip.install(["seaborn", "openpyxl"]);
+    await pyodide.runPythonAsync(`
+import micropip
+await micropip.install("seaborn", deps=False)
+await micropip.install("openpyxl")
+try:
+    await micropip.install("xlrd")
+except Exception:
+    pass
+`);
 
     setStatus("🚪 解開 PubStat Studio 分析核心 …");
-    const bundleResp = await nativeFetch(new URL("static/py/pubstat_core.zip", document.baseURI).href, { cache: "no-cache" });
-    if (!bundleResp.ok) throw new Error("找不到分析核心套件 pubstat_core.zip");
+    const bundleUrl = new URL("static/py/pubstat_core.zip?v=pages2", document.baseURI).href;
+    const bundleResp = await nativeFetch(bundleUrl, { cache: "no-cache" });
+    if (!bundleResp.ok) throw new Error(`找不到分析核心套件 (${bundleResp.status})`);
     pyodide.unpackArchive(await bundleResp.arrayBuffer(), "zip", { extractDir: HOME });
 
     // Persistent history (IndexedDB) survives page reloads & browser restarts
@@ -99,9 +122,10 @@ matplotlib.use("Agg")
 from app import browser_api
 `);
     handleFn = pyodide.globals.get("browser_api").handle;
+    engineReadyFlag = true;
     setStatus("✅ 統計引擎已就緒！所有運算皆在您的瀏覽器內完成，資料不會上傳。", true);
   })().catch((err) => {
-    console.error(err);
+    console.error("[PubStat Pyodide Boot Error]", err);
     setStatus(`❌ 統計引擎啟動失敗：${err.message}（請重新整理頁面）`, false, true);
     throw err;
   });
@@ -115,6 +139,7 @@ from app import browser_api
     }
     return btoa(bin);
   }
+
   function base64ToBytes(b64) {
     const bin = atob(b64);
     const out = new Uint8Array(bin.length);
@@ -123,7 +148,8 @@ from app import browser_api
   }
 
   async function serveApi(urlStr, init = {}) {
-    await ready;
+    // CRITICAL: Read FormData file bytes IMMEDIATELY before awaiting Pyodide boot!
+    // Otherwise clearing <input type="file"> or browser GC during boot can break file reading.
     const u = new URL(urlStr, "https://pubstat.local");
     const method = (init.method || "GET").toUpperCase();
     let bodyText = "";
@@ -133,18 +159,26 @@ from app import browser_api
     if (init.body instanceof FormData) {
       const file = init.body.get("file");
       if (file && typeof file.arrayBuffer === "function") {
-        fileB64 = bytesToBase64(new Uint8Array(await file.arrayBuffer()));
         fileName = file.name || "dataset.csv";
+        const buf = await file.arrayBuffer();
+        fileB64 = bytesToBase64(new Uint8Array(buf));
+        if (!engineReadyFlag) {
+          setStatus(`⏳ 已收到檔案「${fileName}」，等待 Python 引擎啟動完成後將自動解析…`);
+        }
       }
     } else if (typeof init.body === "string") {
       bodyText = init.body;
     }
 
+    await ready;
+
     const proxy = handleFn(method, u.pathname, u.search.replace(/^\?/, ""), bodyText, fileB64, fileName);
     const res = proxy.toJs({ dict_converter: Object.fromEntries });
     proxy.destroy();
 
-    if (method !== "GET") syncPersist(false);
+    if (method !== "GET") {
+      syncPersist(false);
+    }
 
     if (res.kind === "binary") {
       return new Response(base64ToBytes(res.body), {

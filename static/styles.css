@@ -112,6 +112,16 @@ table,
   display: none !important;
 }
 
+.sr-file-input {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
 code {
   font-family: var(--font-mono);
   font-size: 0.86em;
@@ -3751,6 +3761,244 @@ th.num, td.num {
   display: flex;
   gap: 0.6rem;
   flex-wrap: wrap;
+}
+
+/* =========================================================================
+ * Dataset Analysis Review Hub (資料檢視區) & Editable Report Studio (分析報告區)
+ * ========================================================================= */
+.review-ops-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 0.85rem;
+}
+
+.review-op-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  background: #ffffff;
+  border: 1.5px solid var(--border);
+  border-left: 4px solid var(--mi-teal);
+  border-radius: 9px;
+  padding: 0.85rem 0.95rem;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.16s ease, transform 0.14s ease;
+}
+
+.review-op-card:hover {
+  border-color: var(--steel-slate);
+  transform: translateY(-1px);
+}
+
+.review-op-card.in-report {
+  border-left-color: var(--mi-gold);
+  background: #fffdf6;
+}
+
+.review-op-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.review-op-title {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.review-op-meta {
+  font-size: 0.75rem;
+  color: var(--ink-light);
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.review-op-summary {
+  font-size: 0.81rem;
+  color: var(--ink-muted);
+  line-height: 1.55;
+  background: #f5f8fb;
+  border-radius: 6px;
+  padding: 0.5rem 0.65rem;
+}
+
+.review-op-actions {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 0.35rem;
+}
+
+.report-builder-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.report-sections-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.report-section-card {
+  background: #f8fafc;
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--mi-gold);
+  border-radius: 8px;
+  padding: 0.8rem 0.9rem;
+}
+
+.report-sec-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.55rem;
+}
+
+.report-sec-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.report-preview-shell {
+  position: sticky;
+  top: 118px;
+  max-height: calc(100vh - 134px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.report-paper {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #d5dfe9;
+  border-radius: 8px;
+  padding: 1.65rem 1.85rem;
+  color: #111827;
+  line-height: 1.72;
+  font-size: 0.9rem;
+}
+
+.report-paper h1 {
+  margin: 0 0 0.35rem;
+  font-size: 1.38rem;
+  color: #0f1923;
+  border-bottom: 2px solid #192938;
+  padding-bottom: 0.45rem;
+}
+
+.report-paper .rp-meta {
+  font-size: 0.82rem;
+  color: #4b5563;
+  margin-bottom: 1.15rem;
+}
+
+.report-paper h2 {
+  font-size: 1.04rem;
+  color: #192938;
+  margin: 1.25rem 0 0.45rem;
+  border-left: 4px solid #e2a218;
+  padding-left: 0.55rem;
+}
+
+.report-paper p {
+  margin: 0.35rem 0 0.7rem;
+  white-space: pre-wrap;
+}
+
+.report-paper table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.65rem 0 1rem;
+  border-top: 2px solid #111827;
+  border-bottom: 2px solid #111827;
+  font-size: 0.82rem;
+}
+
+.report-paper thead tr {
+  border-bottom: 1px solid #111827;
+}
+
+.report-paper th,
+.report-paper td {
+  padding: 5px 8px;
+  text-align: left;
+  border: none;
+}
+
+.report-paper th.num,
+.report-paper td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-paper .rp-figure {
+  margin: 0.75rem 0 1rem;
+  text-align: center;
+}
+
+.report-paper .rp-figure img {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+}
+
+.report-paper .rp-fig-caption {
+  font-size: 0.78rem;
+  color: #4b5563;
+  margin-top: 0.35rem;
+}
+
+@media (max-width: 1180px) {
+  .report-builder-grid {
+    grid-template-columns: 1fr;
+  }
+  .report-preview-shell {
+    position: static;
+    max-height: none;
+  }
+}
+
+@media print {
+  .topbar,
+  .overhead-vault,
+  .chapter-header,
+  .report-editor-col,
+  .site-footer,
+  .toast,
+  #py-engine-pill {
+    display: none !important;
+  }
+  .report-builder-grid {
+    display: block !important;
+  }
+  .report-preview-shell {
+    border: none !important;
+    box-shadow: none !important;
+    max-height: none !important;
+  }
+  .report-preview-shell .card-header {
+    display: none !important;
+  }
+  .report-paper {
+    border: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
 }
 
 /* =========================================================================

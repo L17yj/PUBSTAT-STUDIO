@@ -1,6 +1,6 @@
 /* PubStat Studio Frontend Controller — Hermès Mega-Menus, Top-Synced Tables & Full Biostat Suite */
 
-const TAB_ORDER = ["home", "data", "health", "stats", "plot"];
+const TAB_ORDER = ["home", "data", "health", "stats", "plot", "review", "report"];
 const LS_STATS_HISTORY = "pubstat_stats_history_v1";
 const LS_PLOT_PRESETS = "pubstat_plot_presets_v1";
 const LS_LAST_DATASET = "pubstat_last_dataset_id_v1";
@@ -28,6 +28,8 @@ const TEST_LABELS = {
   chi_square: "卡方／Fisher 檢定",
   correlation: "相關係數分析",
   linear_regression: "簡單線性迴歸",
+  kaplan_meier: "Kaplan-Meier 存活分析",
+  cox_ph: "Cox 比例風險迴歸",
 };
 
 const PLOT_LABELS = {
@@ -40,6 +42,7 @@ const PLOT_LABELS = {
   stacked_bar: "百分比堆疊長條",
   grouped_bar: "分組計數長條",
   hist_kde: "直方圖＋KDE",
+  km_curve: "Kaplan-Meier 存活曲線",
 };
 
 const ROLE_LABELS = {
@@ -103,6 +106,8 @@ const TAB_PORTAL_LABELS = {
   health: "STATION F-01B · DOOR ACTIVE — 資料健檢與缺失值清理區",
   stats: "STATION F-02 · DOOR ACTIVE — 統計推論檢定站",
   plot: "STATION F-03 · DOOR ACTIVE — 期刊級繪圖工作室",
+  review: "STATION F-04 · DOOR ACTIVE — 資料檢視區（全分析彙整）",
+  report: "STATION F-05 · DOOR ACTIVE — 可編輯分析報告區",
 };
 
 function isPortalFxEnabled() {
@@ -2636,6 +2641,12 @@ function switchTab(tabName, { smoothScroll = true } = {}) {
     if (tabName === "plot" && state.dataset) {
       schedulePlotPreview(120);
     }
+    if (tabName === "review") {
+      loadReviewHub();
+    }
+    if (tabName === "report") {
+      renderReportStudio();
+    }
   };
 
   if (prevPanel && prevPanel !== nextPanel && prevPanel.classList.contains("active") && !reducedMotion) {
@@ -3115,14 +3126,6 @@ async function initApp() {
   $("#test-type").addEventListener("change", renderStatsDynamicFields);
   $("#btn-run-stats").addEventListener("click", runStatisticalTest);
 
-  // Load plot options
-  try {
-    state.plotOptions = await apiJson("/api/plot/options");
-    populatePlotOptionSelectors(state.plotOptions);
-  } catch (err) {
-    showToast("無法載入繪圖選項：" + err.message, true);
-  }
-
   // Plot studio controls
   $("#plot-size-preset").addEventListener("change", () => {
     const id = $("#plot-size-preset").value;
@@ -3149,11 +3152,24 @@ async function initApp() {
   $("#btn-refresh-plot").addEventListener("click", () => renderPlotPreview());
   $("#btn-download-png").addEventListener("click", () => downloadPlot("png"));
   $("#btn-download-svg").addEventListener("click", () => downloadPlot("svg"));
+  $("#btn-add-plot-to-report")?.addEventListener("click", addCurrentPlotToReport);
 
-  // Hydrate saved presets & persistent server-side history, and auto-restore last active dataset
+  // Bind Dataset Analysis Review Hub & Editable Report Builder events
+  bindReviewAndReportEvents();
+
+  // Immediately initialize all interactive UI BEFORE awaiting Pyodide/API hydration!
   renderStatsHistoryUI();
   renderPlotPresetsUI();
   initMonsters3DInteractions();
+
+  // Hydrate plot options & server/browser history asynchronously without blocking clicks
+  try {
+    state.plotOptions = await apiJson("/api/plot/options");
+    populatePlotOptionSelectors(state.plotOptions);
+  } catch (err) {
+    showToast("無法載入繪圖選項：" + err.message, true);
+  }
+
   await loadServerHistory();
   if (!state.dataset && state.historicalDatasets.length > 0) {
     let lastId = null;
@@ -3235,6 +3251,10 @@ function onDatasetLoaded(data, resetStats = true) {
   $("#stats-workspace").classList.remove("hidden");
   $("#plot-no-data").classList.add("hidden");
   $("#plot-workspace").classList.remove("hidden");
+  $("#review-no-data")?.classList.add("hidden");
+  $("#review-workspace")?.classList.remove("hidden");
+  $("#report-no-data")?.classList.add("hidden");
+  $("#report-workspace")?.classList.remove("hidden");
 
   const totalMissing = data.columns.reduce((acc, c) => acc + c.missing_count, 0);
   const metaExtra = data.file_type === "excel"
@@ -3809,6 +3829,52 @@ function renderStatsDynamicFields() {
         <select id="stat-y-col">${buildSelectOptions(contCols, defY)}</select>
       </div>
     `;
+  } else if (t === "kaplan_meier" || t === "cox_ph") {
+    const timeGuess =
+      contCols.find((c) => /time|month|day|year|surv|follow|duration|os|pfs/i.test(c.name))?.name ||
+      contCols[0]?.name;
+    const binCols = state.dataset.columns.filter((c) => c.role === "binary" || c.n_unique === 2);
+    const eventPool = binCols.length ? binCols : allCols;
+    const eventGuess =
+      eventPool.find((c) => /event|status|death|dead|censor|relapse|outcome|fail/i.test(c.name))?.name ||
+      eventPool[0]?.name;
+    const grpGuess = catCols.find((c) => c.name !== eventGuess)?.name || null;
+
+    if (t === "kaplan_meier") {
+      wrap.innerHTML = `
+        <div class="form-group">
+          <label class="field-label" for="stat-time-col">存活時間變項（Time，數值 ≥ 0）</label>
+          <select id="stat-time-col">${buildSelectOptions(contCols, timeGuess)}</select>
+        </div>
+        <div class="form-group">
+          <label class="field-label" for="stat-event-col">事件狀態變項（Event：1 = 發生事件，0 = 設限）</label>
+          <select id="stat-event-col">${buildSelectOptions(eventPool, eventGuess)}</select>
+        </div>
+        <div class="form-group">
+          <label class="field-label" for="stat-group-col">分組比較變項（選填，選擇後自動執行 Log-Rank 檢定）</label>
+          <select id="stat-group-col">${buildSelectOptions(catCols, grpGuess, "不分組（整體 KM 存活曲線）")}</select>
+        </div>
+      `;
+    } else {
+      const covCandidates = allCols.filter((c) => c.name !== timeGuess && c.name !== eventGuess);
+      const covChecks = (covCandidates.length ? covCandidates : allCols)
+        .map((c, idx) => `<label class="checkbox-row"><input type="checkbox" class="cox-cov-check" value="${esc(c.name)}" ${idx < 2 ? "checked" : ""} /> ${esc(c.name)} <span class="badge badge-slate">${esc(c.role)}</span></label>`)
+        .join("");
+      wrap.innerHTML = `
+        <div class="form-group">
+          <label class="field-label" for="stat-time-col">存活時間變項（Time，數值 ≥ 0）</label>
+          <select id="stat-time-col">${buildSelectOptions(contCols, timeGuess)}</select>
+        </div>
+        <div class="form-group">
+          <label class="field-label" for="stat-event-col">事件狀態變項（Event：1 = 發生事件，0 = 設限）</label>
+          <select id="stat-event-col">${buildSelectOptions(eventPool, eventGuess)}</select>
+        </div>
+        <div class="form-group">
+          <label class="field-label">納入 Cox 模型之共變數／預測變項（可複選，類別變項自動設參照組）</label>
+          <div class="multi-check-box">${covChecks}</div>
+        </div>
+      `;
+    }
   }
 }
 
@@ -3851,6 +3917,14 @@ async function runStatisticalTest() {
   } else if (testType === "correlation" || testType === "linear_regression") {
     payload.x_col = $("#stat-x-col").value;
     payload.y_col = $("#stat-y-col").value;
+  } else if (testType === "kaplan_meier") {
+    payload.time_col = $("#stat-time-col").value;
+    payload.event_col = $("#stat-event-col").value;
+    payload.group_col = $("#stat-group-col").value || null;
+  } else if (testType === "cox_ph") {
+    payload.time_col = $("#stat-time-col").value;
+    payload.event_col = $("#stat-event-col").value;
+    payload.columns = $$(".cox-cov-check:checked").map((el) => el.value);
   }
 
   const btn = $("#btn-run-stats");
@@ -4618,6 +4692,99 @@ function renderStatsResult(res) {
         </table>
       </div>
     `;
+  } else if (res.test_type === "kaplan_meier") {
+    const r = res.results;
+    const lr = r.logrank;
+    const lrBanner = lr && lr.p_value !== null
+      ? `<div class="banner ${lr.p_value < (res.alpha || 0.05) ? "banner-success" : "banner-info"}">
+          <strong>Mantel-Cox Log-Rank 檢定：</strong>
+          χ²(${fmtNum(lr.df, 0)}) = <strong>${fmtNum(lr.chi2, 4)}</strong>，精確 p = <strong>${esc(lr.p_formatted)}</strong> (${esc(lr.stars)})；
+          事件編碼：${esc(res.event_coding || "")}
+        </div>`
+      : `<div class="banner banner-info"><strong>整體 Kaplan-Meier 存活估計：</strong>事件編碼：${esc(res.event_coding || "")}</div>`;
+
+    bodyHtml += `
+      ${lrBanner}
+      <h4>各組存活摘要表（中位存活時間、95% CI 與限制平均存活時間 RMST）</h4>
+      <div class="table-wrap" style="margin-bottom:1rem;">
+        <table class="js-exportable-table" data-table-title="Kaplan-Meier Survival Summary">
+          <thead>
+            <tr><th>組別</th><th class="num">總人數 n</th><th class="num">事件數</th><th class="num">設限數</th><th class="num">中位存活時間</th><th class="num">中位存活 95% CI</th><th class="num">RMST</th></tr>
+          </thead>
+          <tbody>
+            ${(r.groups || [])
+              .map(
+                (g) => `
+                <tr>
+                  <td><strong>${esc(g.group)}</strong></td>
+                  <td class="num">${g.n}</td>
+                  <td class="num">${g.events}</td>
+                  <td class="num">${g.censored}</td>
+                  <td class="num"><strong>${g.median_survival !== null ? fmtNum(g.median_survival, 2) : "未達 (NR)"}</strong></td>
+                  <td class="num">[${g.median_ci_low !== null ? fmtNum(g.median_ci_low, 2) : "NR"}, ${g.median_ci_high !== null ? fmtNum(g.median_ci_high, 2) : "NR"}]</td>
+                  <td class="num">${fmtNum(g.rmst, 2)}</td>
+                </tr>`
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+      ${
+        (r.pairwise_logrank_holm || []).length
+          ? `<h4>成對 Log-Rank 事後比較（Holm 校正）</h4>
+            <div class="table-wrap" style="margin-bottom:1rem;">
+              <table class="js-exportable-table" data-table-title="Pairwise Log-Rank Holm">
+                <thead><tr><th>組別 A</th><th>組別 B</th><th class="num">χ²</th><th class="num">原始 p 值</th><th class="num">Holm 校正 p 值</th><th class="num">顯著</th></tr></thead>
+                <tbody>
+                  ${r.pairwise_logrank_holm
+                    .map(
+                      (p) => `<tr><td>${esc(p.group1)}</td><td>${esc(p.group2)}</td><td class="num">${fmtNum(p.chi2, 3)}</td><td class="num">${fmtNum(p.p_raw, 4)}</td><td class="num"><strong>${esc(p.p_formatted)}</strong></td><td class="num sig-star">${esc(p.stars)}</td></tr>`
+                    )
+                    .join("")}
+                </tbody>
+              </table>
+            </div>`
+          : ""
+      }
+    `;
+  } else if (res.test_type === "cox_ph") {
+    const r = res.results;
+    const a = res.assumptions || {};
+    bodyHtml += `
+      <div class="banner ${r.lr_p_value < (res.alpha || 0.05) ? "banner-success" : "banner-info"}">
+        <strong>Cox 比例風險模型整體適配：</strong>
+        概似比檢定 LR χ²(${fmtNum(r.lr_df, 0)}) = <strong>${fmtNum(r.lr_chi2, 4)}</strong>，p = <strong>${esc(r.lr_p_formatted)}</strong> (${esc(r.lr_stars)})；
+        Harrell's C-index = <strong>${fmtNum(r.concordance_index, 4)}</strong>；AIC = ${fmtNum(r.aic, 2)}。
+      </div>
+      <div class="banner ${a.ph_violated ? "banner-warn" : "banner-info"}">
+        <strong>比例風險假設檢核（Schoenfeld 殘差）：</strong>${esc(a.recommendation || "")}
+      </div>
+      <h4>Cox 迴歸係數與風險比（Hazard Ratio, HR）報表</h4>
+      <div class="table-wrap" style="margin-bottom:1rem;">
+        <table class="js-exportable-table" data-table-title="Cox PH Hazard Ratios">
+          <thead>
+            <tr><th>共變數 / 風險因子</th><th class="num">β 係數</th><th class="num">SE</th><th class="num">Hazard Ratio (HR)</th><th class="num">HR 95% CI</th><th class="num">Wald z</th><th class="num">精確 p 值</th><th class="num">顯著</th></tr>
+          </thead>
+          <tbody>
+            ${(r.coefficients || [])
+              .map(
+                (c) => `
+                <tr>
+                  <td><strong>${esc(c.covariate)}</strong></td>
+                  <td class="num">${fmtNum(c.beta, 4)}</td>
+                  <td class="num">${fmtNum(c.se, 4)}</td>
+                  <td class="num"><strong>${fmtNum(c.hazard_ratio, 4)}</strong></td>
+                  <td class="num">[${fmtNum(c.hr_ci_low, 4)}, ${fmtNum(c.hr_ci_high, 4)}]</td>
+                  <td class="num">${fmtNum(c.z_stat, 3)}</td>
+                  <td class="num"><strong>${esc(c.p_formatted)}</strong></td>
+                  <td class="num sig-star">${esc(c.stars)}</td>
+                </tr>`
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
   }
 
   // Dedicated Results Output & Export Zone (APA text, Word 3-line table, CSV, HTML report)
@@ -4625,20 +4792,26 @@ function renderStatsResult(res) {
     <div class="stats-output-zone" id="stats-output-zone">
       <div class="stats-output-header">
         <div class="stats-output-title">結果輸出區（Results Export &amp; Publication Output）</div>
-        <span class="badge badge-blue">APA 摘要 · Word 三線表 · CSV / HTML 匯出</span>
+        <span class="badge badge-blue">APA 摘要 · Word 三線表 · 加入分析報告 · CSV / HTML 匯出</span>
       </div>
       <textarea id="stats-output-apa" rows="3" style="font-size:0.84rem; line-height:1.55;">${esc(res.summary_text)}</textarea>
       <div class="stats-output-actions">
+        <button type="button" id="btn-export-add-to-report" class="btn btn-gold btn-sm">＋ 加入分析報告區</button>
         <button type="button" id="btn-export-copy-apa" class="btn btn-secondary btn-sm">複製 APA 結果文字</button>
         <button type="button" id="btn-export-copy-word" class="btn btn-teal btn-sm">複製 Word 出版級三線表</button>
         <button type="button" id="btn-export-stats-csv" class="btn btn-secondary btn-sm">下載統計報表 CSV</button>
         <button type="button" id="btn-export-stats-html" class="btn btn-steel btn-sm">下載完整 HTML 報告</button>
-        <button type="button" id="btn-export-goto-plot" class="btn btn-gold btn-sm">送至期刊繪圖室 →</button>
+        <button type="button" id="btn-export-goto-plot" class="btn btn-teal btn-sm">送至期刊繪圖室 →</button>
       </div>
     </div>
   `;
 
   area.innerHTML = `${headerHtml}${bodyHtml}${outputZoneHtml}</div>`;
+
+  $("#btn-export-add-to-report")?.addEventListener("click", () => {
+    const tablesHtml = Array.from(area.querySelectorAll("table")).map((tbl) => tbl.outerHTML).join("\n");
+    addCustomStatsResultToReport(res, $("#stats-output-apa")?.value || res.summary_text || "", tablesHtml);
+  });
 
   const copyApaText = async () => {
     const txt = $("#stats-output-apa")?.value || res.summary_text || "";
@@ -4947,6 +5120,659 @@ async function downloadPlot(format) {
   } catch (err) {
     showToast(err.message, true);
   }
+}
+
+/* =========================================================================
+ * Stage 04 & 05: Dataset Analysis Review Hub (資料檢視區) & Editable Report Studio (分析報告區)
+ * ========================================================================= */
+
+const LS_REPORT_PREFIX = "pubstat_report_draft_v1_";
+state.reviewDatasetId = null;
+state.reviewCategory = "all";
+state.reviewOperations = [];
+state.reviewDetailOp = null;
+state.reportDraft = null;
+
+function _reportKey(dsId) {
+  return `${LS_REPORT_PREFIX}${dsId || "default"}`;
+}
+
+function createDefaultReportDraft(ds) {
+  const today = new Date().toISOString().slice(0, 10);
+  const fname = ds?.filename || "研究資料集";
+  const rep = ds?.missing_report || {};
+  const cleanNote =
+    `本研究使用資料集「${fname}」（原始 ${ds?.raw_n_rows || ds?.n_rows || 0} 筆觀測值，現行納入分析 n = ${ds?.n_rows || 0} × ${ds?.n_cols || 0} 變項）。` +
+    (rep.cols_removed > 0 ? `已自訂剔除 ${rep.cols_removed} 個欄目（${(rep.dropped_columns || []).join("、")}）。` : "") +
+    (rep.rows_removed > 0 ? `依「${rep.strategy_label || rep.strategy}」共排除 ${rep.rows_removed} 列。` : `缺失值處置採用：${rep.strategy_label || "成對排除"}。`);
+  return {
+    dataset_id: ds?.dataset_id || "",
+    title: `${fname.replace(/\.[^.]+$/, "")}｜生物統計分析報告`,
+    author: "PubStat Studio 研究團隊",
+    date: today,
+    background: cleanNote,
+    methods: "所有統計運算對標 SPSS、GraphPad Prism 與 R 規範，雙尾顯著水準設定為 α = 0.05。母數檢定皆附帶常態性（Shapiro-Wilk）與變異數同質性（Levene）檢核。",
+    conclusion: "請在此撰寫綜合討論、關鍵統計發現與臨床／研究意涵。",
+    sections: [],
+  };
+}
+
+function loadReportDraftForDataset(ds) {
+  if (!ds) return null;
+  try {
+    const raw = localStorage.getItem(_reportKey(ds.dataset_id));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.sections)) {
+        state.reportDraft = parsed;
+        return parsed;
+      }
+    }
+  } catch {
+    /* ignore storage error */
+  }
+  const fresh = createDefaultReportDraft(ds);
+  state.reportDraft = fresh;
+  return fresh;
+}
+
+function saveReportDraft() {
+  if (!state.reportDraft || !state.dataset) return;
+  try {
+    localStorage.setItem(_reportKey(state.dataset.dataset_id), JSON.stringify(state.reportDraft));
+  } catch {
+    /* ignore quota errors */
+  }
+}
+
+function buildCompactTableHtmlFromSnapshot(res) {
+  if (!res || !res.results) return "";
+  const t = res.test_type;
+  const r = res.results;
+
+  if (t === "kaplan_meier") {
+    const rows = (r.groups || [])
+      .map(
+        (g) => `<tr><td><strong>${esc(g.group)}</strong></td><td class="num">${g.n}</td><td class="num">${g.events}</td><td class="num">${g.censored}</td><td class="num">${g.median_survival !== null ? fmtNum(g.median_survival, 2) : "NR"}</td><td class="num">${fmtNum(g.rmst, 2)}</td></tr>`
+      )
+      .join("");
+    return `<table><thead><tr><th>組別</th><th class="num">n</th><th class="num">事件</th><th class="num">設限</th><th class="num">中位存活</th><th class="num">RMST</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+  if (t === "cox_ph") {
+    const rows = (r.coefficients || [])
+      .map(
+        (c) => `<tr><td><strong>${esc(c.covariate)}</strong></td><td class="num">${fmtNum(c.beta, 4)}</td><td class="num">${fmtNum(c.hazard_ratio, 4)}</td><td class="num">[${fmtNum(c.hr_ci_low, 3)}, ${fmtNum(c.hr_ci_high, 3)}]</td><td class="num">${esc(c.p_formatted)} ${esc(c.stars)}</td></tr>`
+      )
+      .join("");
+    return `<table><thead><tr><th>共變數</th><th class="num">β</th><th class="num">HR</th><th class="num">95% CI</th><th class="num">p 值</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+  if (t === "table1" && Array.isArray(r.rows)) {
+    const grps = r.groups || [];
+    const ths = grps.map((g) => `<th class="num">${esc(g)}</th>`).join("");
+    const rows = r.rows
+      .map(
+        (row) => `<tr><td>${esc(row.label)}</td><td class="num">${esc(row.overall)}</td>${grps.map((g) => `<td class="num">${esc(row.by_group?.[g] ?? "—")}</td>`).join("")}<td class="num">${esc(row.p_formatted || "—")}</td></tr>`
+      )
+      .join("");
+    return `<table><thead><tr><th>變項</th><th class="num">全體</th>${ths}<th class="num">p 值</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+  if (t === "ttest_ind" || t === "mann_whitney") {
+    const primary = t === "ttest_ind" ? (r.welch || r.student || r) : r;
+    const statLbl = t === "ttest_ind" ? `t = ${fmtNum(primary.t_stat ?? primary.statistic, 4)}` : `U = ${fmtNum(primary.u_stat ?? primary.statistic, 2)}`;
+    return `<table><thead><tr><th>檢定方法</th><th class="num">統計量</th><th class="num">p 值</th><th class="num">效應量</th></tr></thead><tbody><tr><td>${esc(res.test_name)}</td><td class="num">${statLbl}</td><td class="num">${esc(primary.p_formatted || fmtNum(primary.p_value, 4))}</td><td class="num">${fmtNum(primary.cohens_d ?? primary.rank_biserial_r ?? primary.hedges_g, 3)}</td></tr></tbody></table>`;
+  }
+  if (t === "oneway_anova" && r.anova_table) {
+    const rows = r.anova_table
+      .map((row) => `<tr><td>${esc(row.source)}</td><td class="num">${fmtNum(row.ss, 3)}</td><td class="num">${fmtNum(row.df, 0)}</td><td class="num">${row.F !== null ? fmtNum(row.F, 4) : "—"}</td><td class="num">${esc(row.p_formatted || "—")}</td></tr>`)
+      .join("");
+    return `<table><thead><tr><th>來源</th><th class="num">SS</th><th class="num">df</th><th class="num">F</th><th class="num">p 值</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+  if (t === "ancova" && r.ancova_table) {
+    const rows = r.ancova_table
+      .map((row) => `<tr><td>${esc(row.source)}</td><td class="num">${fmtNum(row.ss, 3)}</td><td class="num">${fmtNum(row.df, 0)}</td><td class="num">${row.F !== null ? fmtNum(row.F, 4) : "—"}</td><td class="num">${esc(row.p_formatted || "—")}</td><td class="num">${row.partial_eta_sq !== null ? fmtNum(row.partial_eta_sq, 4) : "—"}</td></tr>`)
+      .join("");
+    return `<table><thead><tr><th>來源</th><th class="num">Type III SS</th><th class="num">df</th><th class="num">F</th><th class="num">p 值</th><th class="num">partial η²</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+  if (t === "rm_anova" && r.rm_table) {
+    const rows = r.rm_table
+      .map((row) => `<tr><td>${esc(row.correction)}</td><td class="num">${fmtNum(row.df1, 2)}</td><td class="num">${row.F !== null ? fmtNum(row.F, 4) : "—"}</td><td class="num">${esc(row.p_formatted || "—")}</td><td class="num">${row.partial_eta_sq !== null ? fmtNum(row.partial_eta_sq, 4) : "—"}</td></tr>`)
+      .join("");
+    return `<table><thead><tr><th>校正方法</th><th class="num">df1</th><th class="num">F</th><th class="num">p 值</th><th class="num">partial η²</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+  if (t === "normality_test" && Array.isArray(r.rows)) {
+    const rows = r.rows
+      .map((row) => `<tr><td>${esc(row.variable)} (${esc(row.group)})</td><td class="num">${row.n}</td><td class="num">${fmtNum(row.shapiro_w, 4)}</td><td class="num">${esc(row.shapiro_p_fmt)}</td><td>${esc(row.verdict)}</td></tr>`)
+      .join("");
+    return `<table><thead><tr><th>變項 (組別)</th><th class="num">n</th><th class="num">Shapiro W</th><th class="num">p 值</th><th>判定</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+  return "";
+}
+
+function addCustomStatsResultToReport(res, narrativeText, tablesHtml) {
+  if (!state.dataset) {
+    showToast("請先匯入資料集", true);
+    return;
+  }
+  const draft = loadReportDraftForDataset(state.dataset);
+  const opId = res.operation_id || `stats_${Date.now()}`;
+  const existing = draft.sections.find((s) => s.source_op_id === opId);
+  if (existing) {
+    existing.narrative = narrativeText || res.summary_text || "";
+    if (tablesHtml) existing.table_html = tablesHtml;
+  } else {
+    draft.sections.push({
+      id: `sec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      kind: "stats",
+      source_op_id: opId,
+      test_type: res.test_type,
+      title: res.test_name || TEST_LABELS[res.test_type] || "統計分析結果",
+      narrative: narrativeText || res.summary_text || "",
+      table_html: tablesHtml || buildCompactTableHtmlFromSnapshot(res),
+      include_table: true,
+      image_data_url: null,
+    });
+  }
+  saveReportDraft();
+  showToast(`已加入分析報告區：「${res.test_name || res.test_type}」`);
+  if (state.activeTab === "report") renderReportStudio();
+  if (state.activeTab === "review") renderReviewOperationsGrid();
+}
+
+function addCurrentPlotToReport() {
+  if (!state.dataset) {
+    showToast("請先匯入資料集並產出圖表", true);
+    return;
+  }
+  const imgEl = $("#plot-canvas img");
+  if (!imgEl || !imgEl.src) {
+    showToast("請先於右側預覽區產出圖表後再加入報告", true);
+    return;
+  }
+  const draft = loadReportDraftForDataset(state.dataset);
+  const ptype = $("#plot-type")?.value || "plot";
+  const titleVal = $("#plot-title")?.value?.trim() || `${PLOT_LABELS[ptype] || ptype}（出版級圖表）`;
+  draft.sections.push({
+    id: `fig_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    kind: "figure",
+    source_op_id: null,
+    title: titleVal,
+    narrative: `圖表類型：${PLOT_LABELS[ptype] || ptype}；X 軸：${$("#plot-x-col")?.value || "—"}，Y 軸：${$("#plot-y-col")?.value || "—"}。`,
+    table_html: "",
+    include_table: false,
+    image_data_url: imgEl.src,
+  });
+  saveReportDraft();
+  showToast(`已將圖表「${titleVal}」加入分析報告區！`);
+}
+
+async function addOperationByIdToReport(dsId, opId) {
+  try {
+    const detail = await apiJson(`/api/history/operations/${encodeURIComponent(dsId)}/${encodeURIComponent(opId)}`);
+    if (!state.dataset || state.dataset.dataset_id !== dsId) {
+      await restoreHistoricalDataset(dsId, { silent: true });
+    }
+    const snap = detail.result_snapshot;
+    if (snap) {
+      addCustomStatsResultToReport(
+        { ...snap, operation_id: opId },
+        snap.summary_text || detail.summary || "",
+        buildCompactTableHtmlFromSnapshot(snap)
+      );
+    } else {
+      const draft = loadReportDraftForDataset(state.dataset);
+      if (!draft.sections.some((s) => s.source_op_id === opId)) {
+        draft.sections.push({
+          id: `sec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          kind: detail.category || "note",
+          source_op_id: opId,
+          title: detail.title || "分析紀錄",
+          narrative: detail.summary || "",
+          table_html: "",
+          include_table: false,
+          image_data_url: null,
+        });
+        saveReportDraft();
+      }
+      showToast(`已加入分析報告區：「${detail.title}」`);
+    }
+    renderReviewOperationsGrid();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function loadReviewHub() {
+  const dsSelect = $("#review-dataset-select");
+  if (dsSelect && state.historicalDatasets.length) {
+    const activeId = state.reviewDatasetId || state.dataset?.dataset_id || state.historicalDatasets[0].dataset_id;
+    state.reviewDatasetId = activeId;
+    dsSelect.innerHTML = state.historicalDatasets
+      .map((d) => `<option value="${esc(d.dataset_id)}" ${d.dataset_id === activeId ? "selected" : ""}>${esc(d.filename)} (n=${d.n_rows})</option>`)
+      .join("");
+  }
+
+  const targetDsId = state.reviewDatasetId || state.dataset?.dataset_id;
+  if (!targetDsId) {
+    $("#review-no-data")?.classList.remove("hidden");
+    $("#review-workspace")?.classList.add("hidden");
+    return;
+  }
+
+  $("#review-no-data")?.classList.add("hidden");
+  $("#review-workspace")?.classList.remove("hidden");
+
+  try {
+    const res = await apiJson(`/api/history/operations?dataset_id=${encodeURIComponent(targetDsId)}&limit=100`);
+    state.reviewOperations = res.operations || [];
+    const statsCount = state.reviewOperations.filter((o) => o.category === "stats").length;
+    const plotCount = state.reviewOperations.filter((o) => o.category === "plot").length;
+    const badge = $("#nav-review-badge");
+    if (badge) {
+      badge.textContent = String(statsCount + plotCount);
+      badge.classList.toggle("hidden", statsCount + plotCount === 0);
+    }
+
+    const dsMeta =
+      state.historicalDatasets.find((d) => d.dataset_id === targetDsId) ||
+      (state.dataset?.dataset_id === targetDsId ? state.dataset : null);
+    const draft = state.dataset?.dataset_id === targetDsId ? loadReportDraftForDataset(state.dataset) : null;
+    const inReportCnt = draft ? draft.sections.length : 0;
+
+    const metricsEl = $("#review-dataset-metrics");
+    if (metricsEl && dsMeta) {
+      metricsEl.innerHTML = `
+        <div class="metric-box"><div class="metric-label">現行檢視資料集</div><div class="metric-value" style="font-size:0.95rem;">${esc(dsMeta.filename)}</div></div>
+        <div class="metric-box"><div class="metric-label">樣本數 × 變項數</div><div class="metric-value">${dsMeta.n_rows} × ${dsMeta.n_cols}</div></div>
+        <div class="metric-box"><div class="metric-label">本資料集統計檢定數</div><div class="metric-value" style="color:var(--mi-teal);">${statsCount}</div></div>
+        <div class="metric-box"><div class="metric-label">圖表匯出 / 已納入報告</div><div class="metric-value">${plotCount} / <span style="color:var(--mi-gold-deep);">${inReportCnt}</span></div></div>
+      `;
+    }
+    renderReviewOperationsGrid();
+  } catch (err) {
+    showToast("無法載入資料檢視區：" + err.message, true);
+  }
+}
+
+function renderReviewOperationsGrid() {
+  const grid = $("#review-operations-grid");
+  if (!grid) return;
+  const cat = state.reviewCategory || "all";
+  const ops = cat === "all" ? state.reviewOperations : state.reviewOperations.filter((o) => o.category === cat);
+  const inReportSet = new Set((state.reportDraft?.sections || []).map((s) => s.source_op_id).filter(Boolean));
+
+  if (!ops.length) {
+    grid.innerHTML = `<div style="grid-column:1 / -1; text-align:center; padding:1.4rem; color:var(--ink-light); font-size:0.86rem;">此資料集尚無符合條件之分析紀錄；請至「統計推論站」執行檢定後，所有結果皆會自動彙整至此區。</div>`;
+    return;
+  }
+
+  grid.innerHTML = ops
+    .map((op) => {
+      const meta = OP_CATEGORY_META[op.category] || { label: op.category, badge: "badge-slate" };
+      const inRep = inReportSet.has(op.operation_id);
+      return `
+        <div class="review-op-card ${inRep ? "in-report" : ""}">
+          <div class="review-op-head">
+            <span class="review-op-title">${esc(op.title)}</span>
+            <span class="badge ${meta.badge}">${meta.label}</span>
+          </div>
+          <div class="review-op-meta">
+            <span>時間：${esc(fmtTimestamp(op.timestamp))}</span>
+            ${inRep ? `<span class="badge badge-gold">已納入報告</span>` : ""}
+          </div>
+          <div class="review-op-summary">${esc(op.summary || "（無摘要說明）")}</div>
+          <div class="review-op-actions">
+            ${op.category === "stats" ? `<button type="button" class="btn btn-teal btn-xs js-review-inspect" data-ds-id="${esc(op.dataset_id)}" data-op-id="${esc(op.operation_id)}">檢視報表</button>` : ""}
+            <button type="button" class="btn ${inRep ? "btn-secondary" : "btn-gold"} btn-xs js-review-add-rep" data-ds-id="${esc(op.dataset_id)}" data-op-id="${esc(op.operation_id)}">${inRep ? "更新至報告" : "＋ 納入分析報告"}</button>
+            ${op.category === "stats" || op.category === "plot" ? `<button type="button" class="btn btn-secondary btn-xs js-review-reopen" data-ds-id="${esc(op.dataset_id)}" data-op-id="${esc(op.operation_id)}">帶回工作站</button>` : ""}
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  $$(".js-review-inspect").forEach((btn) => {
+    btn.addEventListener("click", () => openReviewDetail(btn.dataset.dsId, btn.dataset.opId));
+  });
+  $$(".js-review-add-rep").forEach((btn) => {
+    btn.addEventListener("click", () => addOperationByIdToReport(btn.dataset.dsId, btn.dataset.opId));
+  });
+  $$(".js-review-reopen").forEach((btn) => {
+    btn.addEventListener("click", () => restoreHistoricalOperation(btn.dataset.dsId, btn.dataset.opId));
+  });
+}
+
+async function openReviewDetail(dsId, opId) {
+  try {
+    const detail = await apiJson(`/api/history/operations/${encodeURIComponent(dsId)}/${encodeURIComponent(opId)}`);
+    state.reviewDetailOp = detail;
+    const card = $("#review-detail-card");
+    $("#review-detail-title").textContent = detail.title || "檢定報表詳情";
+    $("#review-detail-meta").textContent = `${detail.filename} · ${fmtTimestamp(detail.timestamp)}`;
+    const snap = detail.result_snapshot;
+    const tbl = snap ? buildCompactTableHtmlFromSnapshot(snap) : "";
+    $("#review-detail-body").innerHTML = `
+      <div class="banner banner-info" style="margin-bottom:0.8rem;"><strong>APA 結果摘要：</strong>${esc(snap?.summary_text || detail.summary || "")}</div>
+      ${snap?.method_details ? `<p style="font-size:0.83rem; color:var(--ink-muted); margin-bottom:0.8rem;"><strong>方法說明：</strong>${esc(snap.method_details)}</p>` : ""}
+      ${tbl ? `<div class="table-wrap">${tbl}</div>` : `<div style="font-size:0.82rem; color:var(--ink-light);">此項目可點擊「帶回統計推論站」檢視完整細部報表。</div>`}
+    `;
+    card?.classList.remove("hidden");
+    card?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+function renderReportStudio() {
+  if (!state.dataset) {
+    $("#report-no-data")?.classList.remove("hidden");
+    $("#report-workspace")?.classList.add("hidden");
+    return;
+  }
+  $("#report-no-data")?.classList.add("hidden");
+  $("#report-workspace")?.classList.remove("hidden");
+
+  const draft = loadReportDraftForDataset(state.dataset);
+  $("#report-title-input").value = draft.title || "";
+  $("#report-author-input").value = draft.author || "";
+  $("#report-date-input").value = draft.date || "";
+  $("#report-background-input").value = draft.background || "";
+  $("#report-methods-input").value = draft.methods || "";
+  $("#report-conclusion-input").value = draft.conclusion || "";
+
+  renderReportSectionsEditor();
+  renderReportLivePreview();
+}
+
+function renderReportSectionsEditor() {
+  const wrap = $("#report-sections-editor");
+  const draft = state.reportDraft;
+  if (!wrap || !draft) return;
+
+  if (!draft.sections.length) {
+    wrap.innerHTML = `<div class="history-empty">尚未納入任何統計分析或圖表區塊。請點擊上方「＋ 匯入本資料集全部檢定」、至「資料檢視區」勾選，或點「＋ 新增自訂段落」。</div>`;
+    return;
+  }
+
+  wrap.innerHTML = draft.sections
+    .map(
+      (sec, idx) => `
+      <div class="report-section-card" data-sec-idx="${idx}">
+        <div class="report-sec-toolbar">
+          <strong style="font-size:0.84rem; color:var(--steel-dark);">區塊 ${idx + 1}（${sec.kind === "figure" ? "附圖" : sec.kind === "note" ? "自訂段落" : "統計分析"}）</strong>
+          <div class="report-sec-controls">
+            ${sec.table_html ? `<label class="checkbox-row" style="font-size:0.75rem;"><input type="checkbox" class="js-rp-toggle-tbl" data-idx="${idx}" ${sec.include_table ? "checked" : ""} /> 顯示表格</label>` : ""}
+            <button type="button" class="btn btn-secondary btn-xs js-rp-move" data-idx="${idx}" data-dir="-1" ${idx === 0 ? "disabled" : ""}>▲</button>
+            <button type="button" class="btn btn-secondary btn-xs js-rp-move" data-idx="${idx}" data-dir="1" ${idx === draft.sections.length - 1 ? "disabled" : ""}>▼</button>
+            <button type="button" class="btn btn-secondary btn-xs js-rp-del" data-idx="${idx}" style="color:var(--danger-red);">刪除</button>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:0.45rem;">
+          <input type="text" class="js-rp-title" data-idx="${idx}" value="${esc(sec.title)}" placeholder="小節標題" />
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <textarea class="js-rp-text" data-idx="${idx}" rows="3" placeholder="編輯此小節解讀文字...">${esc(sec.narrative)}</textarea>
+        </div>
+      </div>`
+    )
+    .join("");
+
+  $$(".js-rp-title").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      draft.sections[Number(inp.dataset.idx)].title = inp.value;
+      saveReportDraft();
+      renderReportLivePreview();
+    });
+  });
+  $$(".js-rp-text").forEach((ta) => {
+    ta.addEventListener("input", () => {
+      draft.sections[Number(ta.dataset.idx)].narrative = ta.value;
+      saveReportDraft();
+      renderReportLivePreview();
+    });
+  });
+  $$(".js-rp-toggle-tbl").forEach((cb) => {
+    cb.addEventListener("change", () => {
+      draft.sections[Number(cb.dataset.idx)].include_table = cb.checked;
+      saveReportDraft();
+      renderReportLivePreview();
+    });
+  });
+  $$(".js-rp-move").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const i = Number(btn.dataset.idx);
+      const j = i + Number(btn.dataset.dir);
+      if (j < 0 || j >= draft.sections.length) return;
+      [draft.sections[i], draft.sections[j]] = [draft.sections[j], draft.sections[i]];
+      saveReportDraft();
+      renderReportSectionsEditor();
+      renderReportLivePreview();
+    });
+  });
+  $$(".js-rp-del").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      draft.sections.splice(Number(btn.dataset.idx), 1);
+      saveReportDraft();
+      renderReportSectionsEditor();
+      renderReportLivePreview();
+    });
+  });
+}
+
+function buildReportInnerHtml(draft) {
+  const sectionsHtml = (draft.sections || [])
+    .map((sec, idx) => {
+      const tbl = sec.include_table && sec.table_html ? sec.table_html : "";
+      const fig = sec.image_data_url
+        ? `<div class="rp-figure"><img src="${sec.image_data_url}" alt="${esc(sec.title)}" /><div class="rp-fig-caption">Figure ${idx + 1}. ${esc(sec.title)}</div></div>`
+        : "";
+      return `<h2>3.${idx + 1} ${esc(sec.title)}</h2><p>${esc(sec.narrative)}</p>${tbl}${fig}`;
+    })
+    .join("\n");
+
+  return `
+    <h1>${esc(draft.title || "生物統計分析報告")}</h1>
+    <div class="rp-meta">作者／單位：${esc(draft.author || "—")} ｜ 日期：${esc(draft.date || "—")} ｜ 資料集：${esc(state.dataset?.filename || "—")}</div>
+    <h2>1. 研究背景與資料清理摘要</h2>
+    <p>${esc(draft.background || "")}</p>
+    <h2>2. 統計分析方法（Statistical Methods）</h2>
+    <p>${esc(draft.methods || "")}</p>
+    <h2>3. 統計分析結果與圖表</h2>
+    ${sectionsHtml || "<p style='color:#6b7280;'>（尚未納入任何分析結果區塊）</p>"}
+    <h2>4. 綜合討論與研究結論</h2>
+    <p>${esc(draft.conclusion || "")}</p>
+  `;
+}
+
+function renderReportLivePreview() {
+  const preview = $("#report-live-preview");
+  if (!preview || !state.reportDraft) return;
+  preview.innerHTML = buildReportInnerHtml(state.reportDraft);
+}
+
+function buildStandaloneReportHtml(draft) {
+  return `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><title>${esc(draft.title || "PubStat Report")}</title>
+<style>
+body{font-family:"Microsoft JhengHei",Arial,sans-serif;max-width:920px;margin:2rem auto;color:#111;line-height:1.72;font-size:10.5pt;}
+h1{font-size:16pt;border-bottom:2px solid #192938;padding-bottom:6px;margin-bottom:6px;}
+.rp-meta{font-size:9.5pt;color:#4b5563;margin-bottom:16px;}
+h2{font-size:12pt;color:#192938;border-left:4px solid #e2a218;padding-left:8px;margin:18px 0 8px;}
+p{margin:4px 0 10px;white-space:pre-wrap;}
+table{width:100%;border-collapse:collapse;margin:10px 0 14px;border-top:2px solid #000;border-bottom:2px solid #000;font-size:9.5pt;}
+thead tr{border-bottom:1px solid #000;}
+th,td{padding:5px 8px;text-align:left;border:none;}
+th.num,td.num{text-align:right;font-variant-numeric:tabular-nums;}
+.rp-figure{text-align:center;margin:12px 0;}
+.rp-figure img{max-width:100%;height:auto;}
+.rp-fig-caption{font-size:9pt;color:#4b5563;margin-top:4px;}
+</style></head><body>${buildReportInnerHtml(draft)}</body></html>`;
+}
+
+function bindReviewAndReportEvents() {
+  $("#review-dataset-select")?.addEventListener("change", () => {
+    state.reviewDatasetId = $("#review-dataset-select").value;
+    loadReviewHub();
+  });
+  $("#btn-review-refresh")?.addEventListener("click", () => {
+    loadReviewHub();
+    showToast("已重新整理本資料集之分析彙整");
+  });
+  $("#btn-review-goto-report")?.addEventListener("click", () => switchTab("report"));
+
+  $$("#review-category-filters [data-review-cat]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.reviewCategory = btn.dataset.reviewCat || "all";
+      $$("#review-category-filters [data-review-cat]").forEach((b) => {
+        b.classList.toggle("btn-steel", b === btn);
+        b.classList.toggle("btn-secondary", b !== btn);
+      });
+      renderReviewOperationsGrid();
+    });
+  });
+
+  $("#btn-review-add-all-stats")?.addEventListener("click", async () => {
+    const statsOps = state.reviewOperations.filter((o) => o.category === "stats");
+    if (!statsOps.length) {
+      showToast("此資料集尚無統計檢定可納入報告", true);
+      return;
+    }
+    for (const op of [...statsOps].reverse()) {
+      await addOperationByIdToReport(op.dataset_id, op.operation_id);
+    }
+    showToast(`已將 ${statsOps.length} 項統計檢定全部納入分析報告區！`);
+  });
+
+  $("#btn-review-detail-close")?.addEventListener("click", () => {
+    $("#review-detail-card")?.classList.add("hidden");
+  });
+  $("#btn-review-detail-add-report")?.addEventListener("click", () => {
+    if (state.reviewDetailOp) {
+      addOperationByIdToReport(state.reviewDetailOp.dataset_id, state.reviewDetailOp.operation_id);
+    }
+  });
+  $("#btn-review-detail-open-stats")?.addEventListener("click", () => {
+    if (state.reviewDetailOp) {
+      restoreHistoricalOperation(state.reviewDetailOp.dataset_id, state.reviewDetailOp.operation_id);
+    }
+  });
+
+  // Report meta inputs (live preview + auto-save)
+  [
+    ["#report-title-input", "title"],
+    ["#report-author-input", "author"],
+    ["#report-date-input", "date"],
+    ["#report-background-input", "background"],
+    ["#report-methods-input", "methods"],
+    ["#report-conclusion-input", "conclusion"],
+  ].forEach(([sel, key]) => {
+    $(sel)?.addEventListener("input", () => {
+      if (!state.reportDraft) return;
+      state.reportDraft[key] = $(sel).value;
+      saveReportDraft();
+      renderReportLivePreview();
+    });
+  });
+
+  $("#btn-report-sync-all")?.addEventListener("click", async () => {
+    if (!state.dataset) return;
+    const res = await apiJson(`/api/history/operations?dataset_id=${encodeURIComponent(state.dataset.dataset_id)}&limit=100`);
+    const statsOps = (res.operations || []).filter((o) => o.category === "stats");
+    if (!statsOps.length) {
+      showToast("目前資料集尚未執行任何統計檢定", true);
+      return;
+    }
+    for (const op of [...statsOps].reverse()) {
+      await addOperationByIdToReport(op.dataset_id, op.operation_id);
+    }
+    renderReportStudio();
+    showToast(`已同步匯入 ${statsOps.length} 項統計檢定至報告！`);
+  });
+
+  $("#btn-report-add-note")?.addEventListener("click", () => {
+    if (!state.dataset) return;
+    const draft = loadReportDraftForDataset(state.dataset);
+    draft.sections.push({
+      id: `note_${Date.now()}`,
+      kind: "note",
+      source_op_id: null,
+      title: "自訂補充說明",
+      narrative: "請在此輸入額外補充分析、臨床觀察或敏感度分析說明。",
+      table_html: "",
+      include_table: false,
+      image_data_url: null,
+    });
+    saveReportDraft();
+    renderReportSectionsEditor();
+    renderReportLivePreview();
+  });
+
+  $("#btn-report-auto-methods")?.addEventListener("click", () => {
+    if (!state.reportDraft) return;
+    const names = Array.from(new Set((state.reportDraft.sections || []).filter((s) => s.kind === "stats").map((s) => s.title)));
+    const autoText =
+      `本研究使用 PubStat Studio（演算法對標 SPSS、GraphPad Prism 與 R）進行統計分析，雙尾顯著水準設定為 α = 0.05。` +
+      (names.length ? `依研究設計與變項型態，分別執行：${names.join("、")}。` : "") +
+      `所有檢定均明確揭露有效樣本數 n、統計量、精確 p 值、95% 信賴區間與效應量。`;
+    state.reportDraft.methods = autoText;
+    $("#report-methods-input").value = autoText;
+    saveReportDraft();
+    renderReportLivePreview();
+    showToast("已依納入之檢定自動產生 Statistical Methods 段落");
+  });
+
+  $("#btn-report-clear-sections")?.addEventListener("click", () => {
+    if (!state.reportDraft) return;
+    if (!window.confirm("確定要清空報告中所有分析區塊嗎？（不會刪除原始統計紀錄）")) return;
+    state.reportDraft.sections = [];
+    saveReportDraft();
+    renderReportSectionsEditor();
+    renderReportLivePreview();
+  });
+
+  const downloadDoc = (ext, mime) => {
+    if (!state.reportDraft) return;
+    const htmlDoc = buildStandaloneReportHtml(state.reportDraft);
+    const blob = new Blob(["\uFEFF" + htmlDoc], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    const safeName = (state.reportDraft.title || "pubstat_report").replace(/[\\/:*?"<>|]/g, "_").slice(0, 50);
+    a.download = `${safeName}.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`已匯出完整分析報告（.${ext}）`);
+  };
+
+  $("#btn-report-export-word")?.addEventListener("click", () => downloadDoc("doc", "application/msword;charset=utf-8"));
+  $("#btn-report-export-html")?.addEventListener("click", () => downloadDoc("html", "text/html;charset=utf-8"));
+  $("#btn-report-print")?.addEventListener("click", () => window.print());
+
+  $("#btn-report-copy-md")?.addEventListener("click", async () => {
+    if (!state.reportDraft) return;
+    const d = state.reportDraft;
+    const md = [
+      `# ${d.title}`,
+      `> 作者／單位：${d.author} ｜ 日期：${d.date} ｜ 資料集：${state.dataset?.filename || ""}`,
+      "",
+      `## 1. 研究背景與資料清理摘要`,
+      d.background,
+      "",
+      `## 2. 統計分析方法`,
+      d.methods,
+      "",
+      `## 3. 統計分析結果`,
+      ...(d.sections || []).map((s, i) => `### 3.${i + 1} ${s.title}\n\n${s.narrative}\n`),
+      `## 4. 綜合討論與結論`,
+      d.conclusion,
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(md);
+      showToast("已複製完整 Markdown 報告至剪貼簿！");
+    } catch {
+      showToast("剪貼簿權限受限，請改用匯出 HTML / Word", true);
+    }
+  });
 }
 
 document.addEventListener("DOMContentLoaded", initApp);
