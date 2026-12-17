@@ -101,7 +101,7 @@ function showToast(msg, isError = false) {
     : "linear-gradient(135deg, #192938, #273e54)";
   toast.classList.add("show");
   clearTimeout(toast._timer);
-  toast._timer = setTimeout(() => toast.classList.remove("show"), 3200);
+  toast._timer = setTimeout(() => toast.classList.remove("show"), isError ? 8500 : 3400);
 }
 
 const TAB_PORTAL_LABELS = {
@@ -2889,10 +2889,14 @@ async function initApp() {
     if (e.target.closest("button")) return;
     fileInput.click();
   });
-  fileInput.addEventListener("change", () => {
-    if (fileInput.files && fileInput.files[0]) {
-      handleFileUpload(fileInput.files[0]);
-      fileInput.value = "";
+  fileInput.addEventListener("change", async () => {
+    const selected = fileInput.files && fileInput.files[0];
+    if (selected) {
+      try {
+        await handleFileUpload(selected);
+      } finally {
+        fileInput.value = "";
+      }
     }
   });
   uploadZone?.addEventListener("dragover", (e) => {
@@ -3215,7 +3219,8 @@ async function handleFileUpload(file) {
       showToast(`已匯入 ${data.filename}（${data.n_rows} 筆 × ${data.n_cols} 變項）`);
     }
   } catch (err) {
-    showToast(err.message, true);
+    console.error("[PubStat Upload Error]", err);
+    showToast(`上傳失敗：${err.message || "請確認檔案格式為 .csv 或 .xlsx"}`, true);
   }
 }
 

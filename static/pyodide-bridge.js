@@ -207,11 +207,12 @@ from app import browser_api
     }
 
     if (res.kind === "binary") {
+      const safeAsciiName = String(res.filename || "download").replace(/[^\x20-\x7E]/g, "_");
       return new Response(base64ToBytes(res.body), {
         status: res.status,
         headers: {
           "Content-Type": res.media_type,
-          "Content-Disposition": `attachment; filename="${res.filename}"`,
+          "Content-Disposition": `attachment; filename="${safeAsciiName}"; filename*=UTF-8''${encodeURIComponent(res.filename || "download")}`,
         },
       });
     }
