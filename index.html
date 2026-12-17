@@ -8,7 +8,7 @@
   <link rel="shortcut icon" type="image/webp" href="static/assets/mi_logo.webp" />
   <link rel="apple-touch-icon" href="static/assets/mi_logo.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chiron-hei-hk-webfont@latest/css/vf.css" />
-  <link rel="stylesheet" href="static/styles.css?v=pages7" />
+  <link rel="stylesheet" href="static/styles.css?v=pages8" />
 </head>
 <body>
   <!-- Industrial Scare Floor progress bar -->
@@ -1545,6 +1545,25 @@
               <div class="empty-state">選取分析變項後將自動渲染出版級圖表預覽</div>
             </div>
 
+            <!-- Simple Chart Result Explanation & Editable Figure Legend -->
+            <div id="plot-explanation-box" class="plot-explain-card hidden">
+              <div class="plot-explain-head">
+                <div>
+                  <span class="badge badge-teal">圖表結果說明</span>
+                  <strong id="plot-explain-title" style="margin-left:0.4rem;">圖表解讀摘要</strong>
+                </div>
+                <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                  <button type="button" id="btn-copy-plot-legend" class="btn btn-secondary btn-xs">複製 Figure Legend</button>
+                  <button type="button" id="btn-save-plot-to-review" class="btn btn-steel btn-xs">＋ 另存新圖至資料檢視區</button>
+                </div>
+              </div>
+              <p id="plot-explain-text" class="plot-explain-body"></p>
+              <div class="form-group" style="margin:0.45rem 0 0;">
+                <label class="field-label" for="plot-legend-draft" style="font-size:0.76rem;">Figure Legend 草稿（可自行微調，加入資料檢視區與分析報告時將自動帶入）</label>
+                <textarea id="plot-legend-draft" rows="2" placeholder="系統將依目前圖表與變項自動草擬 Figure Legend..."></textarea>
+              </div>
+            </div>
+
             <div class="export-bar">
               <div id="plot-meta-caption" style="font-size:0.8rem; color:var(--ink-light);">
                 向量 SVG 匯出已啟用 <code>svg.fonttype = 'none'</code>，字元保留可編輯文字物件供 Illustrator / Inkscape 後製。
@@ -1590,6 +1609,21 @@
 
         <div id="review-workspace" class="hidden">
           <div id="review-dataset-metrics" class="metric-grid"></div>
+
+          <!-- Synced Publication Plot Gallery from 期刊繪圖室 -->
+          <div class="card" id="review-plots-card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">期刊繪圖室同步作圖畫廊 <span id="review-plots-count-badge" class="badge badge-teal" style="margin-left:0.35rem;">0 張</span></h3>
+                <p class="card-sub">在「期刊繪圖室」產出的圖表與圖表說明會自動同步保留於此資料集，可直接帶回繪圖室微調、下載或納入分析報告區。</p>
+              </div>
+              <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+                <button type="button" id="btn-review-goto-plot" class="btn btn-secondary btn-xs">前往期刊繪圖室 →</button>
+                <button type="button" id="btn-review-add-all-plots" class="btn btn-gold btn-xs">＋ 全部圖表納入報告</button>
+              </div>
+            </div>
+            <div id="review-plots-grid" class="review-plots-grid"></div>
+          </div>
 
           <div class="card">
             <div class="card-header">
@@ -1639,7 +1673,8 @@
             <h2 class="chapter-title">分析報告區（可自由調整、編排與匯出完整論文級報告）</h2>
           </div>
           <div class="chapter-actions" style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-            <button type="button" id="btn-report-sync-all" class="btn btn-teal btn-sm">＋ 匯入本資料集全部檢定</button>
+            <button type="button" id="btn-report-sync-all" class="btn btn-teal btn-sm">＋ 匯入本資料集全部檢定與作圖</button>
+            <button type="button" id="btn-report-auto-full" class="btn btn-secondary btn-sm">✨ 一鍵套用學術報告草稿</button>
             <button type="button" id="btn-report-add-note" class="btn btn-secondary btn-sm">＋ 新增自訂段落</button>
             <button type="button" id="btn-report-export-word" class="btn btn-gold btn-sm">⬇ 匯出 Word (.doc)</button>
             <button type="button" id="btn-report-export-html" class="btn btn-steel btn-sm">⬇ 匯出 HTML 報告</button>
@@ -1664,8 +1699,22 @@
           <div class="report-editor-col">
             <div class="card">
               <div class="card-header">
-                <h3 class="card-title">1. 報告基本資訊與章節文字（皆可直接修改）</h3>
+                <h3 class="card-title">1. 報告型態、封面與章節文字（皆可自由編撰）</h3>
                 <button type="button" id="btn-report-auto-methods" class="btn btn-secondary btn-xs">自動撰寫 Methods</button>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label class="field-label" for="report-template-select">報告格式型態</label>
+                  <select id="report-template-select">
+                    <option value="academic_full">完整學術論文報告（摘要＋資料健檢表＋IMRaD＋三線表＋編號圖表）</option>
+                    <option value="clinical_brief">臨床簡報摘要型（重點發現置頂＋關鍵圖表結論）</option>
+                    <option value="freeform">自由編撰型（保留自訂章節與段落）</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="field-label" for="report-subtitle-input">副標題／研究編號（選填）</label>
+                  <input type="text" id="report-subtitle-input" placeholder="例如：IRB-2026-001 · 期中生統分析報告" />
+                </div>
               </div>
               <div class="form-group">
                 <label class="field-label" for="report-title-input">報告主標題</label>
@@ -1682,16 +1731,24 @@
                 </div>
               </div>
               <div class="form-group">
-                <label class="field-label" for="report-background-input">研究背景與資料清理摘要</label>
-                <textarea id="report-background-input" rows="3" placeholder="說明研究目的、樣本納入條件與缺失值處置方式..."></textarea>
+                <label class="field-label" for="report-highlights-input">重點結論摘要（Executive Summary / Key Findings）</label>
+                <textarea id="report-highlights-input" rows="3" placeholder="條列 2–4 項本次分析最關鍵的統計發現與顯著結論（可點擊上方「一鍵套用學術報告草稿」自動彙整）..."></textarea>
               </div>
               <div class="form-group">
-                <label class="field-label" for="report-methods-input">統計分析方法（Statistical Methods）</label>
+                <label class="field-label" for="report-background-input">一、研究背景、資料來源與遺漏值清理說明</label>
+                <textarea id="report-background-input" rows="3" placeholder="說明研究目的、樣本納入條件與缺失值處置方式..."></textarea>
+                <label class="checkbox-row" style="margin-top:0.35rem; font-size:0.78rem;">
+                  <input type="checkbox" id="report-include-health-table" checked />
+                  <span>於報告中自動附上「Table 0：資料健檢與缺失值清理透明摘要表」</span>
+                </label>
+              </div>
+              <div class="form-group">
+                <label class="field-label" for="report-methods-input">二、統計分析方法（Statistical Methods）</label>
                 <textarea id="report-methods-input" rows="3" placeholder="可點擊右上角「自動撰寫 Methods」依已納入檢定自動產生..."></textarea>
               </div>
               <div class="form-group">
-                <label class="field-label" for="report-conclusion-input">綜合討論與研究結論（Conclusion）</label>
-                <textarea id="report-conclusion-input" rows="3" placeholder="撰寫主要統計發現與臨床／實務意義..."></textarea>
+                <label class="field-label" for="report-conclusion-input">四、綜合討論、研究限制與結論（Discussion & Conclusion）</label>
+                <textarea id="report-conclusion-input" rows="3" placeholder="撰寫主要統計發現、敏感度考量與臨床／實務意義..."></textarea>
               </div>
             </div>
 
@@ -1732,7 +1789,7 @@
   </main>
 
   <div id="toast" class="toast"></div>
-  <script src="static/pyodide-bridge.js?v=pages7"></script>
-  <script src="static/app.js?v=pages7"></script>
+  <script src="static/pyodide-bridge.js?v=pages8"></script>
+  <script src="static/app.js?v=pages8"></script>
 </body>
 </html>

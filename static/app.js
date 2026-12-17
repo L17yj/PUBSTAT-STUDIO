@@ -4022,10 +4022,256 @@ function renderGroupStatsTable(rows) {
   `;
 }
 
+function _effectSizeLabelD(d) {
+  const v = Math.abs(Number(d));
+  if (!Number.isFinite(v)) return "";
+  if (v < 0.2) return "極小效應";
+  if (v < 0.5) return "小效應";
+  if (v < 0.8) return "中效應";
+  return "大效應";
+}
+
+function _effectSizeLabelEta(eta) {
+  const v = Number(eta);
+  if (!Number.isFinite(v)) return "";
+  if (v < 0.01) return "極小效應";
+  if (v < 0.06) return "小效應";
+  if (v < 0.14) return "中效應";
+  return "大效應";
+}
+
+function _effectSizeLabelR(r) {
+  const v = Math.abs(Number(r));
+  if (!Number.isFinite(v)) return "";
+  if (v < 0.1) return "幾乎無相關";
+  if (v < 0.3) return "低度相關";
+  if (v < 0.5) return "中度相關";
+  return "高度相關";
+}
+
+function buildPlainStatsExplanation(res) {
+  const t = res.test_type;
+  const alpha = Number(res.alpha ?? 0.05);
+  const bullets = [];
+  let sigFlag = null; // true | false | null (descriptive)
+  let badgeText = "檢定結果解讀";
+
+  const pWord = (p) => {
+    if (p == null || Number.isNaN(Number(p))) return "無法計算";
+    const v = Number(p);
+    return v < 0.0001 ? "p < 0.0001" : `p = ${v.toFixed(4)}`;
+  };
+
+  if (t === "descriptive") {
+    const nCont = (res.continuous || []).length;
+    const nCat = (res.categorical || []).length;
+    badgeText = "分布概況摘要";
+    bullets.push(`本次共摘要 ${nCont} 組連續變項分布與 ${nCat} 組類別變項次數分配。`);
+    const nonNorm = (res.continuous || []).filter((r) => r.shapiro && r.shapiro.p_value != null && r.shapiro.p_value < alpha);
+    if (nonNorm.length) {
+      bullets.push(`前設提醒：共有 ${nonNorm.length} 組連續變項的 Shapiro-Wilk 常態性檢定 p < ${alpha}，呈現偏態分布，報告與推論建議優先採用中位數（IQR）與無母數檢定。`);
+    } else if (nCont > 0) {
+      bullets.push(`常態性檢核：各連續變項分布與常態假設無明顯偏離，報告可採用 Mean ± SD 呈現。`);
+    }
+  } else if (t === "table1") {
+    const rows = res.rows || [];
+    const sigRows = rows.filter((r) => r.p_value != null && r.p_value < alpha);
+    badgeText = sigRows.length ? `發現 ${sigRows.length} 項基線顯著差異` : "各組基線特性平衡";
+    sigFlag = sigRows.length > 0;
+    bullets.push(
+      sigRows.length
+        ? `在 ${rows.length} 個基線變項中，共有 ${sigRows.length} 項於組間達統計顯著差異（${sigRows.slice(0, 5).map((r) => r.label).join("、")}），後續推論建議納入共變數校正（如 ANCOVA 或多變項 Cox 回歸）。`
+        : `所有 ${rows.length} 個基線特性變項在各組間皆未達統計顯著差異（p ≥ ${alpha}），顯示各組基線條件相當平衡。`
+    );
+  } else if (t === "normality_test") {
+    const rows = res.rows || [];
+    const nonNorm = rows.filter((r) => r.shapiro_p != null && r.shapiro_p < alpha);
+    badgeText = nonNorm.length ? "部分變項偏離常態" : "符合常態分布假設";
+    bullets.push(
+      nonNorm.length
+        ? `在 ${rows.length} 組檢核中，有 ${nonNorm.length} 組 Shapiro-Wilk p < ${alpha}（${nonNorm.slice(0, 4).map((r) => `${r.variable}(${r.group})`).join("、")}），建議改用 Mann-Whitney U、Wilcoxon 或 Kruskal-Wallis 無母數檢定。`
+        : `全部 ${rows.length} 組變項皆符合常態分布假設（Shapiro-Wilk p ≥ ${alpha}），可安心採用 t 檢定或 ANOVA 等母數檢定。`
+    );
+  } else if (t === "ttest_ind" || t === "mann_whitney") {
+    const a = res.assumptions || {};
+    const primary =
+      t === "mann_whitney"
+        ? res.mann_whitney
+        : a.recommended_variant === "welch"
+          ? res.welch
+          : res.student;
+    const p = primary?.p_value;
+    sigFlag = p != null && p < alpha;
+    badgeText = sigFlag ? "組間達統計顯著差異" : "組間未達統計顯著差異";
+    const g = res.groups || [];
+    const eff = t === "mann_whitney" ? primary?.rank_biserial_r : primary?.cohens_d;
+    const effTxt =
+      eff != null
+        ? t === "mann_whitney"
+          ? `Rank-biserial r = ${fmtNum(eff, 3)}（${_effectSizeLabelR(eff)}）`
+          : `Cohen's d = ${fmtNum(eff, 3)}（${_effectSizeLabelD(eff)}）`
+        : "";
+    if (g.length === 2) {
+      const higher = Number(g[0].mean) >= Number(g[1].mean) ? g[0] : g[1];
+      const lower = higher === g[0] ? g[1] : g[0];
+      bullets.push(
+        sigFlag
+          ? `兩組比較達統計顯著差異（${pWord(p)}）：「${higher.group}」組平均（${fmtNum(higher.mean, 2)}）顯著高於「${lower.group}」組（${fmtNum(lower.mean, 2)}）${effTxt ? `，效應量 ${effTxt}` : ""}。`
+          : `「${g[0].group}」（平均 ${fmtNum(g[0].mean, 2)}）與「${g[1].group}」（平均 ${fmtNum(g[1].mean, 2)}）之間未達統計顯著差異（${pWord(p)}），目前證據不足以宣稱兩組不同。`
+      );
+    }
+    if (a.recommendation_reason) bullets.push(`前設建議：${a.recommendation_reason}`);
+  } else if (t === "ttest_paired" || t === "wilcoxon") {
+    const primary = t === "wilcoxon" ? res.wilcoxon : res.paired_t;
+    const p = primary?.p_value;
+    sigFlag = p != null && p < alpha;
+    badgeText = sigFlag ? "前後測達顯著變化" : "前後測無顯著變化";
+    const diff = primary?.mean_diff ?? res.mean_diff;
+    const dir = diff != null ? (Number(diff) > 0 ? "上升" : Number(diff) < 0 ? "下降" : "持平") : "變化";
+    bullets.push(
+      sigFlag
+        ? `配對前後測達統計顯著差異（${pWord(p)}），整體平均呈現顯著${dir}（平均差 ${fmtNum(diff, 3)}）。`
+        : `配對前後測未達統計顯著差異（${pWord(p)}，平均差 ${fmtNum(diff, 3)}），尚無足夠證據顯示顯著改變。`
+    );
+  } else if (t === "oneway_anova" || t === "kruskal_wallis") {
+    const a = res.assumptions || {};
+    const primary =
+      t === "kruskal_wallis"
+        ? res.kruskal_wallis
+        : a.recommended_variant === "welch_anova"
+          ? res.welch_anova
+          : res.classical_anova;
+    const p = primary?.p_value;
+    sigFlag = p != null && p < alpha;
+    badgeText = sigFlag ? "多組間存在顯著差異" : "多組間無顯著差異";
+    const eta = primary?.partial_eta_sq ?? primary?.eta_sq ?? primary?.epsilon_sq;
+    const sigPairs = (res.posthoc || []).filter((r) => r.significant);
+    bullets.push(
+      sigFlag
+        ? `多組整體檢定達統計顯著（${pWord(p)}${eta != null ? `，效應量 = ${fmtNum(eta, 3)}，${_effectSizeLabelEta(eta)}` : ""}），表示至少有兩組平均／分布不同。`
+        : `多組整體檢定未達統計顯著（${pWord(p)}），各組間分布無明顯差異。`
+    );
+    if (sigPairs.length) {
+      bullets.push(`事後多重比較顯示顯著差異配對共 ${sigPairs.length} 組：${sigPairs.slice(0, 4).map((x) => `${x.group1} vs ${x.group2}`).join("、")}。`);
+    }
+    if (a.recommendation_reason) bullets.push(`前設建議：${a.recommendation_reason}`);
+  } else if (t === "twoway_anova") {
+    const rows = (res.anova_table || []).filter((r) => r.p_value != null);
+    const sigRows = rows.filter((r) => r.p_value < alpha);
+    sigFlag = sigRows.length > 0;
+    badgeText = sigFlag ? `${sigRows.length} 項效應達統計顯著` : "主效應與交互作用皆不顯著";
+    bullets.push(
+      sigFlag
+        ? `雙因子變異數分析（Type III SS）發現顯著效應：${sigRows.map((r) => `${r.source}（${pWord(r.p_value)}）`).join("、")}。若交互作用顯著，解讀時應優先看簡單主效應。`
+        : `兩因子主效應與交互作用皆未達統計顯著（p ≥ ${alpha}）。`
+    );
+  } else if (t === "ancova") {
+    const rows = (res.ancova_table || []).filter((r) => r.p_value != null);
+    const grpRow = rows.find((r) => r.source && !String(r.source).toLowerCase().includes("residual") && !String(r.source).toLowerCase().includes("intercept"));
+    const p = grpRow?.p_value;
+    sigFlag = p != null && p < alpha;
+    badgeText = sigFlag ? "控制共變數後組間仍顯著" : "控制共變數後組間不顯著";
+    bullets.push(
+      sigFlag
+        ? `在統計控制共變數影響後，組別效應依然達顯著水準（${pWord(p)}${grpRow?.partial_eta_sq != null ? `，partial η² = ${fmtNum(grpRow.partial_eta_sq, 3)}，${_effectSizeLabelEta(grpRow.partial_eta_sq)}` : ""}），請參考校正後邊際平均數（EMMs）比較各組。`
+        : `在控制共變數後，組別間差異未達統計顯著（${pWord(p)}），代表原先差異可能部分受共變數解釋。`
+    );
+  } else if (t === "rm_anova") {
+    const tbl = res.rm_table || [];
+    const primary = tbl.find((r) => String(r.correction).toLowerCase().includes("greenhouse")) || tbl[0];
+    const p = primary?.p_value;
+    sigFlag = p != null && p < alpha;
+    badgeText = sigFlag ? "重複量數時間點達顯著差異" : "各時間點無顯著變化";
+    bullets.push(
+      sigFlag
+        ? `重複量數變異數分析達統計顯著（${primary?.correction || "GG"}：${pWord(p)}），顯示受試者在不同時間點／條件下的測量值有顯著變化。`
+        : `重複量數變異數分析未達統計顯著（${pWord(p)}），不同時間點間未觀察到顯著變化。`
+    );
+  } else if (t === "chi_square") {
+    const rec = res.recommended_test || res.pearson_chi2 || {};
+    const p = rec.p_value ?? res.pearson_chi2?.p_value;
+    sigFlag = p != null && p < alpha;
+    badgeText = sigFlag ? "兩類別變項具顯著關聯" : "兩類別變項無顯著關聯";
+    const cv = res.cramers_v;
+    bullets.push(
+      sigFlag
+        ? `列聯表檢定達統計顯著（${pWord(p)}${cv != null ? `，Cramér's V = ${fmtNum(cv, 3)}` : ""}），顯示兩個類別變項的比例分布存在顯著關聯，並非獨立。`
+        : `列聯表檢定未達統計顯著（${pWord(p)}），兩類別變項的比例分布無顯著關聯。`
+    );
+    if (res.expected_check?.any_lt_5) {
+      bullets.push(`小樣本提醒：部分儲存格期望次數 < 5，已建議以 Fisher 精確檢定結果為準。`);
+    }
+  } else if (t === "correlation") {
+    const primary = res.pearson || res.spearman || res.kendall || {};
+    const p = primary.p_value;
+    const rVal = primary.r ?? primary.rho ?? primary.tau;
+    sigFlag = p != null && p < alpha;
+    badgeText = sigFlag ? `達顯著${Number(rVal) >= 0 ? "正" : "負"}相關` : "相關性未達顯著";
+    bullets.push(
+      sigFlag
+        ? `兩變項呈統計顯著${Number(rVal) >= 0 ? "正" : "負"}相關（r = ${fmtNum(rVal, 3)}，${_effectSizeLabelR(rVal)}，${pWord(p)}），代表一個變項增加時，另一個變項傾向同步${Number(rVal) >= 0 ? "增加" : "減少"}。`
+        : `兩變項相關係數為 ${fmtNum(rVal, 3)}（${pWord(p)}），未達統計顯著水準，無明確線性／單調關聯。`
+    );
+  } else if (t === "linear_regression") {
+    const p = res.slope_p ?? res.f_p_value;
+    sigFlag = p != null && p < alpha;
+    badgeText = sigFlag ? "迴歸預測模型達統計顯著" : "迴歸模型未達統計顯著";
+    const r2Pct = res.r_squared != null ? (Number(res.r_squared) * 100).toFixed(1) : "—";
+    bullets.push(
+      sigFlag
+        ? `簡單線性迴歸達統計顯著（${pWord(p)}），自變項每增加 1 單位，依變項平均變化 ${fmtNum(res.slope, 3)} 單位，模型可解釋依變項 ${r2Pct}% 的變異量（R² = ${fmtNum(res.r_squared, 3)}）。`
+        : `線性迴歸斜率未達統計顯著（${pWord(p)}，R² = ${fmtNum(res.r_squared, 3)}），此自變項對依變項的線性預測力不足。`
+    );
+  } else if (t === "kaplan_meier") {
+    const lr = res.logrank;
+    if (lr && lr.p_value != null) {
+      sigFlag = lr.p_value < alpha;
+      badgeText = sigFlag ? "組間存活曲線達顯著差異" : "組間存活曲線無顯著差異";
+      bullets.push(
+        sigFlag
+          ? `Log-rank 檢定顯示各組存活曲線具統計顯著差異（${pWord(lr.p_value)}），代表不同組別的存活時間分布明顯不同。`
+          : `Log-rank 檢定顯示各組存活曲線未達統計顯著差異（${pWord(lr.p_value)}），各組存活趨勢相近。`
+      );
+    } else {
+      badgeText = "單組存活概況";
+      const g0 = (res.groups || [])[0];
+      if (g0) {
+        bullets.push(`共追蹤 ${g0.n} 筆樣本，發生事件 ${g0.events} 筆、設限 ${g0.censored} 筆；中位存活時間為 ${g0.median_survival != null ? fmtNum(g0.median_survival, 2) : "尚未達到 (NR)"}。`);
+      }
+    }
+  } else if (t === "cox_ph") {
+    const coefs = res.coefficients || [];
+    const sigCoefs = coefs.filter((c) => c.p_value != null && c.p_value < alpha);
+    sigFlag = sigCoefs.length > 0;
+    badgeText = sigFlag ? `${sigCoefs.length} 項共變數達顯著風險因子` : "各共變數皆未達顯著風險";
+    bullets.push(
+      sigFlag
+        ? `Cox 比例風險模型（C-index = ${fmtNum(res.concordance_index, 3)}）辨識出顯著風險因子：${sigCoefs
+            .map((c) => `${c.covariate}（HR = ${fmtNum(c.hazard_ratio, 2)}，${Number(c.hazard_ratio) > 1 ? "風險增加" : "保護因子"}，${pWord(c.p_value)}）`)
+            .join("；")}。`
+        : `Cox 比例風險模型（C-index = ${fmtNum(res.concordance_index, 3)}）中所有納入共變數皆未達統計顯著（p ≥ ${alpha}）。`
+    );
+  }
+
+  if (!bullets.length && res.summary_text) {
+    bullets.push(res.summary_text);
+  }
+
+  const badgeCls = sigFlag === true ? "badge-gold" : sigFlag === false ? "badge-slate" : "badge-teal";
+  return {
+    sigFlag,
+    badgeText,
+    badgeCls,
+    bullets,
+    plainText: bullets.join(" "),
+  };
+}
+
 function renderStatsResult(res) {
   const area = $("#stats-results-area");
   const miss = res.missing_info || {};
   const dsMiss = res.dataset_missing_report || {};
+  const plain = buildPlainStatsExplanation(res);
 
   let headerHtml = `
     <div class="card">
@@ -4038,6 +4284,19 @@ function renderStatsResult(res) {
           <button type="button" id="btn-copy-summary" class="btn btn-secondary btn-sm">複製期刊文字摘要</button>
           <button type="button" id="btn-send-to-plot" class="btn btn-accent btn-sm">送至期刊繪圖工作台 →</button>
         </div>
+      </div>
+
+      <div class="plain-explain-box ${plain.sigFlag === true ? "sig-yes" : ""}">
+        <div class="plain-explain-head">
+          <div class="plain-explain-title">
+            <span>💡 簡單結果說明</span>
+            <span class="badge ${plain.badgeCls}">${esc(plain.badgeText)}</span>
+          </div>
+          <span style="font-size:0.74rem; color:var(--ink-light);">顯著水準 α = ${esc(res.alpha ?? 0.05)}</span>
+        </div>
+        <ul class="plain-explain-list">
+          ${plain.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}
+        </ul>
       </div>
 
       <div class="banner banner-info">
@@ -5263,6 +5522,174 @@ function schedulePlotPreview(delayMs = 250) {
   state.previewTimer = setTimeout(renderPlotPreview, delayMs);
 }
 
+const LS_REVIEW_PLOTS_PREFIX = "pubstat_review_plots_v1_";
+state.lastRenderedPlot = null;
+
+function _reviewPlotsKey(dsId) {
+  return `${LS_REVIEW_PLOTS_PREFIX}${dsId || "default"}`;
+}
+
+function loadSyncedReviewPlots(dsId) {
+  if (!dsId) return [];
+  try {
+    const raw = localStorage.getItem(_reviewPlotsKey(dsId));
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveSyncedReviewPlots(dsId, plots) {
+  if (!dsId) return;
+  let list = Array.isArray(plots) ? plots.slice(0, 12) : [];
+  while (list.length > 0) {
+    try {
+      localStorage.setItem(_reviewPlotsKey(dsId), JSON.stringify(list));
+      return;
+    } catch {
+      // Storage quota exceeded: drop oldest figure and retry
+      list = list.slice(0, list.length - 1);
+    }
+  }
+}
+
+function buildPlainPlotExplanation(cfg) {
+  const ptype = cfg.plot_type || "box_strip";
+  const label = PLOT_LABELS[ptype] || ptype;
+  const x = cfg.x_col || "—";
+  const y = cfg.y_col || "—";
+  const hue = cfg.hue_col || "";
+  const errMap = { sd: "標準差（SD）", sem: "標準誤（SEM）", ci95: "95% 信賴區間" };
+  const errTxt = errMap[cfg.error_bar] || cfg.error_bar || "SD";
+  const nRows = state.dataset?.n_rows ?? "—";
+  const sigCount = Array.isArray(cfg.significance_annotations) ? cfg.significance_annotations.length : 0;
+
+  let guide = "";
+  if (ptype === "box_strip") {
+    guide = `本圖以盒鬚圖搭配原始散點呈現不同「${x}」組別在「${y}」上的分布：箱體中央橫線為中位數、箱體上下緣為四分位距（IQR），個別圓點代表每筆觀測值，可同時檢視中心趨勢、離散度與潛在離群值。`;
+  } else if (ptype === "violin_box") {
+    guide = `本圖以小提琴圖結合內嵌盒鬚圖呈現各「${x}」組別的「${y}」機率密度分布：越寬處代表樣本越集中，可直觀辨識雙峰或偏態分布。`;
+  } else if (ptype === "bar_points") {
+    guide = `本圖以長條圖呈現各「${x}」組別的「${y}」平均值，誤差棒代表${errTxt}${cfg.show_points ? "，並疊加原始個體資料點以符合期刊資料透明規範" : ""}。`;
+  } else if (ptype === "scatter_reg") {
+    guide = `本圖以散佈圖與線性迴歸擬合線呈現「${x}」與「${y}」之間的關聯趨勢，陰影區域代表迴歸線的 95% 信賴帶，可同時檢視線性方向與散點離散度。`;
+  } else if (ptype === "paired_slope") {
+    guide = `本圖以配對斜率圖呈現同一受試者在「${x}」與「${y}」兩次量測間的個體變化軌跡，每條連線代表一位受試者的前後變化方向與幅度。`;
+  } else if (ptype === "heatmap") {
+    guide = `本圖以相關係數熱圖呈現多個連續變項之間的兩兩相關強度與方向（暖色與冷色分別代表正負相關，數值越接近 ±1 表示相關越強）。`;
+  } else if (ptype === "histogram") {
+    guide = `本圖以直方圖搭配核密度曲線（KDE）呈現「${x}」的次數分布形態，可快速判讀是否接近鐘形常態分布或呈現左／右偏態。`;
+  } else if (ptype === "km_curve") {
+    guide = `本圖為 Kaplan-Meier 存活曲線，橫軸為追蹤時間「${x}」、縱軸為累積存活機率，階梯下降代表發生事件（${y}），設限樣本以刻度標記${hue ? `，並依「${hue}」分層比較存活差異` : ""}。`;
+  } else {
+    guide = `本圖以${label}視覺化呈現「${x}」與「${y}」之間的分布與比較結果。`;
+  }
+
+  const extra = [];
+  if (hue && ptype !== "km_curve") extra.push(`並依「${hue}」進行分層配色比較`);
+  if (sigCount > 0 && cfg.show_significance) extra.push(`圖中已標註 ${sigCount} 組統計顯著性括號（${cfg.sig_style === "p_value" ? "精確 p 值" : "星號標記"}）`);
+  const summary = `${guide}${extra.length ? `（${extra.join("；")}）。` : ""}`;
+
+  const titlePart = (cfg.title || "").trim() || `${label}（${x}${y && y !== "—" ? ` vs ${y}` : ""}）`;
+  const legend =
+    `${titlePart}. ` +
+    (ptype === "km_curve"
+      ? `Kaplan-Meier survival curves for ${x} (event: ${y}${hue ? `, stratified by ${hue}` : ""}; n = ${nRows}).`
+      : ptype === "heatmap"
+        ? `Correlation matrix heatmap across continuous variables (n = ${nRows}).`
+        : ptype === "histogram"
+          ? `Distribution of ${x} shown with histogram and kernel density estimate (n = ${nRows}).`
+          : `${label} comparing ${y} across ${x}${hue ? ` stratified by ${hue}` : ""} (n = ${nRows}${ptype === "bar_points" ? `; error bars indicate ${errTxt}` : ""}${sigCount > 0 && cfg.show_significance ? "; brackets denote statistically significant pairwise differences" : ""}).`);
+
+  return { title: titlePart, summary, legend };
+}
+
+function updatePlotExplanationUI(cfg) {
+  const box = $("#plot-explanation-box");
+  if (!box) return;
+  const info = buildPlainPlotExplanation(cfg);
+  $("#plot-explain-title").textContent = info.title;
+  $("#plot-explain-text").textContent = info.summary;
+  const legendEl = $("#plot-legend-draft");
+  if (legendEl) {
+    // Only overwrite if user hasn't manually edited for this exact plot signature
+    const sig = `${cfg.plot_type}|${cfg.x_col}|${cfg.y_col}|${cfg.hue_col}|${cfg.title}`;
+    if (legendEl.dataset.plotSig !== sig || !legendEl.value.trim()) {
+      legendEl.value = info.legend;
+      legendEl.dataset.plotSig = sig;
+    }
+  }
+  box.classList.remove("hidden");
+  return info;
+}
+
+function upsertSyncedReviewPlot(cfg, dataUrl, { forceNew = false } = {}) {
+  if (!state.dataset || !dataUrl) return null;
+  const dsId = state.dataset.dataset_id;
+  const plots = loadSyncedReviewPlots(dsId);
+  const info = buildPlainPlotExplanation(cfg);
+  const legendText = $("#plot-legend-draft")?.value?.trim() || info.legend;
+  const sig = `${cfg.plot_type}|${cfg.x_col || ""}|${cfg.y_col || ""}|${cfg.hue_col || ""}|${(cfg.title || "").trim()}`;
+  const now = new Date().toISOString();
+
+  const existingIdx = forceNew ? -1 : plots.findIndex((p) => p.signature === sig);
+  const record = {
+    plot_id: existingIdx >= 0 ? plots[existingIdx].plot_id : `plt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    dataset_id: dsId,
+    signature: sig,
+    title: info.title,
+    plot_type: cfg.plot_type,
+    plot_label: PLOT_LABELS[cfg.plot_type] || cfg.plot_type,
+    x_col: cfg.x_col || "",
+    y_col: cfg.y_col || "",
+    hue_col: cfg.hue_col || "",
+    summary: info.summary,
+    legend: legendText,
+    config: { ...cfg, dataset_id: dsId },
+    image_data_url: dataUrl,
+    timestamp: now,
+  };
+
+  if (existingIdx >= 0) {
+    plots.splice(existingIdx, 1);
+  }
+  plots.unshift(record);
+  saveSyncedReviewPlots(dsId, plots);
+  state.lastRenderedPlot = record;
+  if (state.activeTab === "review") {
+    renderReviewPlotsGallery(dsId);
+  }
+  return record;
+}
+
+function applyPlotConfigToForm(cfg) {
+  if (!cfg) return;
+  const setVal = (sel, v) => {
+    const el = $(sel);
+    if (el && v !== undefined && v !== null) el.value = String(v);
+  };
+  setVal("#plot-type", cfg.plot_type);
+  if (typeof updatePlotColumnVisibility === "function") updatePlotColumnVisibility();
+  setVal("#plot-x-col", cfg.x_col || "");
+  setVal("#plot-y-col", cfg.y_col || "");
+  setVal("#plot-hue-col", cfg.hue_col || "");
+  setVal("#plot-title", cfg.title || "");
+  setVal("#plot-xlabel", cfg.xlabel || "");
+  setVal("#plot-ylabel", cfg.ylabel || "");
+  setVal("#plot-legend-title", cfg.legend_title || "");
+  setVal("#plot-palette", cfg.palette || "npg");
+  setVal("#plot-font", cfg.font_family || "Arial");
+  setVal("#plot-width", cfg.width ?? 120);
+  setVal("#plot-height", cfg.height ?? 85);
+  setVal("#plot-size-unit", cfg.size_unit || "mm");
+  setVal("#plot-dpi", cfg.dpi ?? 300);
+  setVal("#plot-error-bar", cfg.error_bar || "sd");
+  setVal("#plot-legend-position", cfg.legend_position || "auto");
+  if ($("#plot-show-points") && cfg.show_points !== undefined) $("#plot-show-points").checked = Boolean(cfg.show_points);
+  if ($("#plot-show-sig") && cfg.show_significance !== undefined) $("#plot-show-sig").checked = Boolean(cfg.show_significance);
+}
+
 async function renderPlotPreview() {
   if (!state.dataset) return;
   const canvas = $("#plot-canvas");
@@ -5274,7 +5701,10 @@ async function renderPlotPreview() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(cfg),
     });
-    canvas.innerHTML = `<img src="data:${res.media_type};base64,${res.image_base64}" alt="Publication Seaborn Preview" />`;
+    const dataUrl = `data:${res.media_type};base64,${res.image_base64}`;
+    canvas.innerHTML = `<img src="${dataUrl}" alt="Publication Seaborn Preview" />`;
+    updatePlotExplanationUI(cfg);
+    upsertSyncedReviewPlot(cfg, dataUrl, { forceNew: false });
   } catch (err) {
     canvas.innerHTML = `<div class="banner banner-danger" style="max-width:480px;">${esc(err.message)}</div>`;
   }
@@ -5330,37 +5760,42 @@ function createDefaultReportDraft(ds) {
   const today = new Date().toISOString().slice(0, 10);
   const fname = ds?.filename || "研究資料集";
   const rep = ds?.missing_report || {};
+  const hc = ds?.health_check || {};
   const cleanNote =
-    `本研究使用資料集「${fname}」（原始 ${ds?.raw_n_rows || ds?.n_rows || 0} 筆觀測值，現行納入分析 n = ${ds?.n_rows || 0} × ${ds?.n_cols || 0} 變項）。` +
+    `本研究使用資料集「${fname}」（原始 ${ds?.raw_n_rows || ds?.n_rows || 0} 筆 × ${ds?.raw_n_cols || ds?.n_cols || 0} 欄，資料完整度 ${hc.completeness_pct ?? "—"}%，品質評級：${hc.quality_grade || "—"}；現行納入分析有效樣本 n = ${ds?.n_rows || 0} × ${ds?.n_cols || 0} 變項）。` +
     (rep.cols_removed > 0 ? `已自訂剔除 ${rep.cols_removed} 個欄目（${(rep.dropped_columns || []).join("、")}）。` : "") +
     (rep.rows_removed > 0 ? `依「${rep.strategy_label || rep.strategy}」共排除 ${rep.rows_removed} 列。` : `缺失值處置採用：${rep.strategy_label || "成對排除"}。`);
   return {
     dataset_id: ds?.dataset_id || "",
+    template: "academic_full",
     title: `${fname.replace(/\.[^.]+$/, "")}｜生物統計分析報告`,
+    subtitle: "PubStat Studio 出版級生統檢定與視覺化彙整報告",
     author: "PubStat Studio 研究團隊",
     date: today,
+    highlights: "• 請點擊上方「＋ 匯入本資料集全部檢定與作圖」或「✨ 一鍵套用學術報告草稿」，系統將自動彙整本次分析之核心統計結論，您亦可隨時自由增修。",
     background: cleanNote,
-    methods: "所有統計運算對標 SPSS、GraphPad Prism 與 R 規範，雙尾顯著水準設定為 α = 0.05。母數檢定皆附帶常態性（Shapiro-Wilk）與變異數同質性（Levene）檢核。",
-    conclusion: "請在此撰寫綜合討論、關鍵統計發現與臨床／研究意涵。",
+    include_health_table: true,
+    methods: "所有統計運算對標 SPSS、GraphPad Prism 與 R 規範，雙尾顯著水準設定為 α = 0.05。母數檢定皆附帶常態性（Shapiro-Wilk）與變異數同質性（Levene）前設檢核；所有圖表由 Seaborn / Matplotlib 以 300+ DPI 出版標準產出並保留可編輯向量字元（svg.fonttype = 'none'）。",
+    conclusion: "請在此撰寫綜合討論、關鍵統計發現、研究限制與臨床／實務意涵。",
     sections: [],
   };
 }
 
 function loadReportDraftForDataset(ds) {
   if (!ds) return null;
+  const fresh = createDefaultReportDraft(ds);
   try {
     const raw = localStorage.getItem(_reportKey(ds.dataset_id));
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.sections)) {
-        state.reportDraft = parsed;
-        return parsed;
+        state.reportDraft = { ...fresh, ...parsed };
+        return state.reportDraft;
       }
     }
   } catch {
     /* ignore storage error */
   }
-  const fresh = createDefaultReportDraft(ds);
   state.reportDraft = fresh;
   return fresh;
 }
@@ -5467,6 +5902,37 @@ function addCustomStatsResultToReport(res, narrativeText, tablesHtml) {
   if (state.activeTab === "review") renderReviewOperationsGrid();
 }
 
+function addSyncedPlotRecordToReport(plotRec) {
+  if (!state.dataset || !plotRec) {
+    showToast("請先匯入資料集並產出圖表", true);
+    return;
+  }
+  const draft = loadReportDraftForDataset(state.dataset);
+  const existing = draft.sections.find((s) => s.source_plot_id === plotRec.plot_id);
+  const narrative = plotRec.legend || plotRec.summary || `圖表類型：${plotRec.plot_label}；X 軸：${plotRec.x_col || "—"}，Y 軸：${plotRec.y_col || "—"}。`;
+  if (existing) {
+    existing.title = plotRec.title;
+    existing.narrative = narrative;
+    existing.image_data_url = plotRec.image_data_url;
+  } else {
+    draft.sections.push({
+      id: `fig_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      kind: "figure",
+      source_op_id: null,
+      source_plot_id: plotRec.plot_id,
+      title: plotRec.title,
+      narrative,
+      table_html: "",
+      include_table: false,
+      image_data_url: plotRec.image_data_url,
+    });
+  }
+  saveReportDraft();
+  showToast(`已將圖表「${plotRec.title}」加入分析報告區！`);
+  if (state.activeTab === "report") renderReportStudio();
+  if (state.activeTab === "review") renderReviewPlotsGallery(state.reviewDatasetId || state.dataset.dataset_id);
+}
+
 function addCurrentPlotToReport() {
   if (!state.dataset) {
     showToast("請先匯入資料集並產出圖表", true);
@@ -5477,21 +5943,9 @@ function addCurrentPlotToReport() {
     showToast("請先於右側預覽區產出圖表後再加入報告", true);
     return;
   }
-  const draft = loadReportDraftForDataset(state.dataset);
-  const ptype = $("#plot-type")?.value || "plot";
-  const titleVal = $("#plot-title")?.value?.trim() || `${PLOT_LABELS[ptype] || ptype}（出版級圖表）`;
-  draft.sections.push({
-    id: `fig_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    kind: "figure",
-    source_op_id: null,
-    title: titleVal,
-    narrative: `圖表類型：${PLOT_LABELS[ptype] || ptype}；X 軸：${$("#plot-x-col")?.value || "—"}，Y 軸：${$("#plot-y-col")?.value || "—"}。`,
-    table_html: "",
-    include_table: false,
-    image_data_url: imgEl.src,
-  });
-  saveReportDraft();
-  showToast(`已將圖表「${titleVal}」加入分析報告區！`);
+  const cfg = collectPlotConfig("png");
+  const rec = upsertSyncedReviewPlot(cfg, imgEl.src, { forceNew: false });
+  if (rec) addSyncedPlotRecordToReport(rec);
 }
 
 async function addOperationByIdToReport(dsId, opId) {
@@ -5554,7 +6008,8 @@ async function loadReviewHub() {
     const res = await apiJson(`/api/history/operations?dataset_id=${encodeURIComponent(targetDsId)}&limit=100`);
     state.reviewOperations = res.operations || [];
     const statsCount = state.reviewOperations.filter((o) => o.category === "stats").length;
-    const plotCount = state.reviewOperations.filter((o) => o.category === "plot").length;
+    const syncedPlots = loadSyncedReviewPlots(targetDsId);
+    const plotCount = syncedPlots.length;
     const badge = $("#nav-review-badge");
     if (badge) {
       badge.textContent = String(statsCount + plotCount);
@@ -5573,13 +6028,105 @@ async function loadReviewHub() {
         <div class="metric-box"><div class="metric-label">現行檢視資料集</div><div class="metric-value" style="font-size:0.95rem;">${esc(dsMeta.filename)}</div></div>
         <div class="metric-box"><div class="metric-label">樣本數 × 變項數</div><div class="metric-value">${dsMeta.n_rows} × ${dsMeta.n_cols}</div></div>
         <div class="metric-box"><div class="metric-label">本資料集統計檢定數</div><div class="metric-value" style="color:var(--mi-teal);">${statsCount}</div></div>
-        <div class="metric-box"><div class="metric-label">圖表匯出 / 已納入報告</div><div class="metric-value">${plotCount} / <span style="color:var(--mi-gold-deep);">${inReportCnt}</span></div></div>
+        <div class="metric-box"><div class="metric-label">同步保留作圖 / 已納入報告</div><div class="metric-value">${plotCount} / <span style="color:var(--mi-gold-deep);">${inReportCnt}</span></div></div>
       `;
     }
+    renderReviewPlotsGallery(targetDsId);
     renderReviewOperationsGrid();
   } catch (err) {
     showToast("無法載入資料檢視區：" + err.message, true);
   }
+}
+
+function renderReviewPlotsGallery(dsId) {
+  const grid = $("#review-plots-grid");
+  const countBadge = $("#review-plots-count-badge");
+  if (!grid) return;
+  const plots = loadSyncedReviewPlots(dsId);
+  if (countBadge) countBadge.textContent = `${plots.length} 張`;
+
+  const inReportPlotSet = new Set((state.reportDraft?.sections || []).map((s) => s.source_plot_id).filter(Boolean));
+  if (!plots.length) {
+    grid.innerHTML = `<div style="grid-column:1 / -1; text-align:center; padding:1.2rem; color:var(--ink-light); font-size:0.85rem;">尚無同步作圖；前往「期刊繪圖室」產出任何圖表後，系統將自動同步保留於此畫廊。</div>`;
+    return;
+  }
+
+  grid.innerHTML = plots
+    .map((p) => {
+      const inRep = inReportPlotSet.has(p.plot_id);
+      return `
+        <div class="review-plot-card ${inRep ? "in-report" : ""}">
+          <div class="review-plot-thumb">
+            <img src="${p.image_data_url}" alt="${esc(p.title)}" />
+          </div>
+          <div class="review-plot-body">
+            <div class="review-plot-title">${esc(p.title)}</div>
+            <div class="review-plot-meta">
+              <span class="badge badge-teal">${esc(p.plot_label)}</span>
+              <span>${esc(p.x_col || "—")}${p.y_col ? ` vs ${esc(p.y_col)}` : ""}</span>
+              <span>${esc(fmtTimestamp(p.timestamp))}</span>
+              ${inRep ? `<span class="badge badge-gold">已納入報告</span>` : ""}
+            </div>
+            <div class="review-plot-caption">${esc(p.summary || p.legend || "")}</div>
+            <div class="review-plot-actions">
+              <button type="button" class="btn ${inRep ? "btn-secondary" : "btn-gold"} btn-xs js-rplot-add-rep" data-plot-id="${esc(p.plot_id)}">${inRep ? "更新至報告" : "＋ 納入分析報告"}</button>
+              <button type="button" class="btn btn-teal btn-xs js-rplot-reopen" data-plot-id="${esc(p.plot_id)}">帶回繪圖室</button>
+              <button type="button" class="btn btn-secondary btn-xs js-rplot-dl" data-plot-id="${esc(p.plot_id)}">下載 PNG</button>
+              <button type="button" class="btn btn-secondary btn-xs js-rplot-del" data-plot-id="${esc(p.plot_id)}" style="color:var(--danger-red);">移除</button>
+            </div>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  $$(".js-rplot-add-rep").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const rec = plots.find((x) => x.plot_id === btn.dataset.plotId);
+      if (!rec) return;
+      if (!state.dataset || state.dataset.dataset_id !== dsId) {
+        await restoreHistoricalDataset(dsId, { silent: true });
+      }
+      addSyncedPlotRecordToReport(rec);
+    });
+  });
+
+  $$(".js-rplot-reopen").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const rec = plots.find((x) => x.plot_id === btn.dataset.plotId);
+      if (!rec) return;
+      if (!state.dataset || state.dataset.dataset_id !== dsId) {
+        await restoreHistoricalDataset(dsId, { silent: true });
+      }
+      applyPlotConfigToForm(rec.config);
+      if ($("#plot-legend-draft") && rec.legend) $("#plot-legend-draft").value = rec.legend;
+      switchTab("plot");
+      await renderPlotPreview();
+      showToast(`已將圖表「${rec.title}」帶回期刊繪圖室`);
+    });
+  });
+
+  $$(".js-rplot-dl").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const rec = plots.find((x) => x.plot_id === btn.dataset.plotId);
+      if (!rec) return;
+      const a = document.createElement("a");
+      a.href = rec.image_data_url;
+      a.download = `${(rec.title || "pubstat_plot").replace(/[\\/:*?"<>|]/g, "_").slice(0, 48)}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
+  });
+
+  $$(".js-rplot-del").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = plots.filter((x) => x.plot_id !== btn.dataset.plotId);
+      saveSyncedReviewPlots(dsId, next);
+      renderReviewPlotsGallery(dsId);
+      showToast("已從資料檢視區移除該作圖紀錄");
+    });
+  });
 }
 
 function renderReviewOperationsGrid() {
@@ -5661,10 +6208,14 @@ function renderReportStudio() {
   $("#report-workspace")?.classList.remove("hidden");
 
   const draft = loadReportDraftForDataset(state.dataset);
+  if ($("#report-template-select")) $("#report-template-select").value = draft.template || "academic_full";
+  if ($("#report-subtitle-input")) $("#report-subtitle-input").value = draft.subtitle || "";
   $("#report-title-input").value = draft.title || "";
   $("#report-author-input").value = draft.author || "";
   $("#report-date-input").value = draft.date || "";
+  if ($("#report-highlights-input")) $("#report-highlights-input").value = draft.highlights || "";
   $("#report-background-input").value = draft.background || "";
+  if ($("#report-include-health-table")) $("#report-include-health-table").checked = draft.include_health_table !== false;
   $("#report-methods-input").value = draft.methods || "";
   $("#report-conclusion-input").value = draft.conclusion || "";
 
@@ -5747,27 +6298,102 @@ function renderReportSectionsEditor() {
   });
 }
 
+function buildDataHealthAuditTableHtml() {
+  const ds = state.dataset;
+  if (!ds) return "";
+  const hc = ds.health_check || {};
+  const rep = ds.missing_report || {};
+  return `
+    <div class="rp-table-caption">Table 0. 資料健檢與缺失值清理透明摘要表（Data Quality &amp; Missingness Audit）</div>
+    <table>
+      <thead><tr><th>檢核項目</th><th class="num">數值／處置紀錄</th></tr></thead>
+      <tbody>
+        <tr><td>原始資料規模（列 × 欄）</td><td class="num">${ds.raw_n_rows ?? ds.n_rows} × ${ds.raw_n_cols ?? ds.n_cols}</td></tr>
+        <tr><td>現行納入分析規模（列 × 欄）</td><td class="num">${ds.n_rows} × ${ds.n_cols}</td></tr>
+        <tr><td>原始資料完整度 / 品質評級</td><td class="num">${hc.completeness_pct ?? "—"}%（${esc(hc.quality_grade || "—")}）</td></tr>
+        <tr><td>完整列 / 含缺失值列 / 重複列</td><td class="num">${hc.complete_rows ?? "—"} / ${hc.incomplete_rows ?? "—"} / ${hc.duplicate_rows ?? 0}</td></tr>
+        <tr><td>缺失值處置策略</td><td class="num">${esc(rep.strategy_label || rep.strategy || "成對排除")}</td></tr>
+        <tr><td>已排除列數 / 已填補儲存格數</td><td class="num">${rep.rows_removed ?? 0} 列 / ${rep.total_imputed_cells ?? 0} 格</td></tr>
+      </tbody>
+    </table>
+  `;
+}
+
 function buildReportInnerHtml(draft) {
+  const tpl = draft.template || "academic_full";
+  let tblNum = 0;
+  let figNum = 0;
+
   const sectionsHtml = (draft.sections || [])
     .map((sec, idx) => {
-      const tbl = sec.include_table && sec.table_html ? sec.table_html : "";
-      const fig = sec.image_data_url
-        ? `<div class="rp-figure"><img src="${sec.image_data_url}" alt="${esc(sec.title)}" /><div class="rp-fig-caption">Figure ${idx + 1}. ${esc(sec.title)}</div></div>`
-        : "";
-      return `<h2>3.${idx + 1} ${esc(sec.title)}</h2><p>${esc(sec.narrative)}</p>${tbl}${fig}`;
+      let tbl = "";
+      if (sec.include_table && sec.table_html) {
+        tblNum += 1;
+        tbl = `<div class="rp-table-caption">Table ${tblNum}. ${esc(sec.title)}</div>${sec.table_html}`;
+      }
+      let fig = "";
+      if (sec.image_data_url) {
+        figNum += 1;
+        fig = `<div class="rp-figure"><img src="${sec.image_data_url}" alt="${esc(sec.title)}" /><div class="rp-fig-caption"><strong>Figure ${figNum}. ${esc(sec.title)}.</strong> ${esc(sec.narrative || "")}</div></div>`;
+      }
+      const prose = sec.image_data_url ? "" : `<p>${esc(sec.narrative)}</p>`;
+      const secPrefix = tpl === "freeform" ? `${idx + 1}.` : tpl === "clinical_brief" ? `2.${idx + 1}` : `3.${idx + 1}`;
+      return `<h3>${secPrefix} ${esc(sec.title)}</h3>${prose}${tbl}${fig}`;
     })
     .join("\n");
 
+  const coverHtml = `
+    <div class="rp-cover">
+      <h1>${esc(draft.title || "生物統計分析報告")}</h1>
+      ${draft.subtitle ? `<div class="rp-subtitle">${esc(draft.subtitle)}</div>` : ""}
+      <div class="rp-meta">作者／單位：${esc(draft.author || "—")} ｜ 日期：${esc(draft.date || "—")} ｜ 資料集：${esc(state.dataset?.filename || "—")}</div>
+    </div>
+  `;
+
+  const highlightsHtml = draft.highlights
+    ? `<div class="rp-callout"><div class="rp-callout-title">EXECUTIVE SUMMARY · 重點結論摘要</div><p style="margin:0;">${esc(draft.highlights)}</p></div>`
+    : "";
+
+  const healthTblHtml = draft.include_health_table !== false ? buildDataHealthAuditTableHtml() : "";
+
+  if (tpl === "freeform") {
+    return `
+      ${coverHtml}
+      ${highlightsHtml}
+      ${draft.background ? `<h2>背景與資料說明</h2><p>${esc(draft.background)}</p>` : ""}
+      ${healthTblHtml}
+      ${draft.methods ? `<h2>統計方法</h2><p>${esc(draft.methods)}</p>` : ""}
+      ${sectionsHtml || "<p style='color:#6b7280;'>（尚未納入任何分析結果區塊）</p>"}
+      ${draft.conclusion ? `<h2>結論</h2><p>${esc(draft.conclusion)}</p>` : ""}
+    `;
+  }
+
+  if (tpl === "clinical_brief") {
+    return `
+      ${coverHtml}
+      ${highlightsHtml}
+      <h2>1. 資料概況與統計方法</h2>
+      <p>${esc(draft.background || "")}</p>
+      <p>${esc(draft.methods || "")}</p>
+      ${healthTblHtml}
+      <h2>2. 關鍵分析結果與圖表</h2>
+      ${sectionsHtml || "<p style='color:#6b7280;'>（尚未納入任何分析結果或圖表區塊）</p>"}
+      <h2>3. 臨床判讀與後續建議</h2>
+      <p>${esc(draft.conclusion || "")}</p>
+    `;
+  }
+
   return `
-    <h1>${esc(draft.title || "生物統計分析報告")}</h1>
-    <div class="rp-meta">作者／單位：${esc(draft.author || "—")} ｜ 日期：${esc(draft.date || "—")} ｜ 資料集：${esc(state.dataset?.filename || "—")}</div>
-    <h2>1. 研究背景與資料清理摘要</h2>
+    ${coverHtml}
+    ${highlightsHtml}
+    <h2>1. 研究背景、資料來源與遺漏值清理（Background &amp; Data Audit）</h2>
     <p>${esc(draft.background || "")}</p>
+    ${healthTblHtml}
     <h2>2. 統計分析方法（Statistical Methods）</h2>
     <p>${esc(draft.methods || "")}</p>
-    <h2>3. 統計分析結果與圖表</h2>
-    ${sectionsHtml || "<p style='color:#6b7280;'>（尚未納入任何分析結果區塊）</p>"}
-    <h2>4. 綜合討論與研究結論</h2>
+    <h2>3. 統計分析結果與出版級圖表（Results &amp; Figures）</h2>
+    ${sectionsHtml || "<p style='color:#6b7280;'>（尚未納入任何分析結果區塊，可點擊「＋ 匯入本資料集全部檢定與作圖」）</p>"}
+    <h2>4. 綜合討論、研究限制與結論（Discussion &amp; Conclusion）</h2>
     <p>${esc(draft.conclusion || "")}</p>
   `;
 }
@@ -5782,17 +6408,23 @@ function buildStandaloneReportHtml(draft) {
   return `<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="UTF-8"><title>${esc(draft.title || "PubStat Report")}</title>
 <style>
 body{font-family:"Microsoft JhengHei",Arial,sans-serif;max-width:920px;margin:2rem auto;color:#111;line-height:1.72;font-size:10.5pt;}
-h1{font-size:16pt;border-bottom:2px solid #192938;padding-bottom:6px;margin-bottom:6px;}
-.rp-meta{font-size:9.5pt;color:#4b5563;margin-bottom:16px;}
-h2{font-size:12pt;color:#192938;border-left:4px solid #e2a218;padding-left:8px;margin:18px 0 8px;}
+.rp-cover{border-bottom:2.5px solid #192938;padding-bottom:10px;margin-bottom:16px;}
+h1{font-size:17pt;margin:0 0 4px;color:#14212e;}
+.rp-subtitle{font-size:10pt;color:#3f5568;font-weight:600;margin-bottom:4px;}
+.rp-meta{font-size:9.2pt;color:#4b5563;}
+.rp-callout{background:#f4f8fb;border:1px solid #cbd9e6;border-left:4px solid #0f8a7e;border-radius:6px;padding:10px 14px;margin:12px 0 16px;}
+.rp-callout-title{font-size:9pt;font-weight:800;color:#0f5f57;margin-bottom:4px;letter-spacing:0.04em;}
+h2{font-size:12.5pt;color:#192938;border-left:4px solid #e2a218;padding-left:8px;margin:20px 0 8px;page-break-after:avoid;}
+h3{font-size:11pt;color:#20364a;margin:14px 0 6px;page-break-after:avoid;}
 p{margin:4px 0 10px;white-space:pre-wrap;}
-table{width:100%;border-collapse:collapse;margin:10px 0 14px;border-top:2px solid #000;border-bottom:2px solid #000;font-size:9.5pt;}
+.rp-table-caption{font-size:9.5pt;font-weight:700;color:#192938;margin:10px 0 4px;}
+table{width:100%;border-collapse:collapse;margin:4px 0 14px;border-top:2px solid #000;border-bottom:2px solid #000;font-size:9.3pt;page-break-inside:avoid;}
 thead tr{border-bottom:1px solid #000;}
 th,td{padding:5px 8px;text-align:left;border:none;}
 th.num,td.num{text-align:right;font-variant-numeric:tabular-nums;}
-.rp-figure{text-align:center;margin:12px 0;}
-.rp-figure img{max-width:100%;height:auto;}
-.rp-fig-caption{font-size:9pt;color:#4b5563;margin-top:4px;}
+.rp-figure{text-align:center;margin:14px 0;page-break-inside:avoid;}
+.rp-figure img{max-width:100%;height:auto;border:1px solid #e5e7eb;}
+.rp-fig-caption{font-size:9pt;color:#374151;margin-top:5px;text-align:left;line-height:1.5;}
 </style></head><body>${buildReportInnerHtml(draft)}</body></html>`;
 }
 
@@ -5844,36 +6476,140 @@ function bindReviewAndReportEvents() {
     }
   });
 
+  // Plot explanation actions (copy Figure Legend + save new figure snapshot to Review Hub)
+  $("#btn-copy-plot-legend")?.addEventListener("click", async () => {
+    const txt = $("#plot-legend-draft")?.value?.trim() || $("#plot-explain-text")?.textContent || "";
+    if (!txt) return;
+    try {
+      await navigator.clipboard.writeText(txt);
+      showToast("已複製 Figure Legend 至剪貼簿！");
+    } catch {
+      showToast("請手動選取複製", true);
+    }
+  });
+
+  $("#btn-save-plot-to-review")?.addEventListener("click", () => {
+    const imgEl = $("#plot-canvas img");
+    if (!state.dataset || !imgEl?.src) {
+      showToast("請先產出圖表後再保存至資料檢視區", true);
+      return;
+    }
+    const cfg = collectPlotConfig("png");
+    const rec = upsertSyncedReviewPlot(cfg, imgEl.src, { forceNew: true });
+    if (rec) showToast(`已另存新圖「${rec.title}」至資料檢視區！`);
+  });
+
+  $("#plot-legend-draft")?.addEventListener("input", () => {
+    if (!state.dataset || !state.lastRenderedPlot) return;
+    const dsId = state.dataset.dataset_id;
+    const plots = loadSyncedReviewPlots(dsId);
+    const target = plots.find((p) => p.plot_id === state.lastRenderedPlot.plot_id);
+    if (target) {
+      target.legend = $("#plot-legend-draft").value;
+      saveSyncedReviewPlots(dsId, plots);
+    }
+  });
+
+  $("#btn-review-goto-plot")?.addEventListener("click", () => switchTab("plot"));
+
+  $("#btn-review-add-all-plots")?.addEventListener("click", async () => {
+    const dsId = state.reviewDatasetId || state.dataset?.dataset_id;
+    const plots = loadSyncedReviewPlots(dsId);
+    if (!plots.length) {
+      showToast("目前資料集尚無同步保留之作圖", true);
+      return;
+    }
+    if (!state.dataset || state.dataset.dataset_id !== dsId) {
+      await restoreHistoricalDataset(dsId, { silent: true });
+    }
+    for (const p of [...plots].reverse()) {
+      addSyncedPlotRecordToReport(p);
+    }
+    showToast(`已將 ${plots.length} 張同步作圖全部納入分析報告區！`);
+  });
+
   // Report meta inputs (live preview + auto-save)
   [
+    ["#report-template-select", "template"],
+    ["#report-subtitle-input", "subtitle"],
     ["#report-title-input", "title"],
     ["#report-author-input", "author"],
     ["#report-date-input", "date"],
+    ["#report-highlights-input", "highlights"],
     ["#report-background-input", "background"],
     ["#report-methods-input", "methods"],
     ["#report-conclusion-input", "conclusion"],
   ].forEach(([sel, key]) => {
-    $(sel)?.addEventListener("input", () => {
+    const el = $(sel);
+    if (!el) return;
+    const evt = el.tagName === "SELECT" ? "change" : "input";
+    el.addEventListener(evt, () => {
       if (!state.reportDraft) return;
-      state.reportDraft[key] = $(sel).value;
+      state.reportDraft[key] = el.value;
       saveReportDraft();
       renderReportLivePreview();
     });
+  });
+
+  $("#report-include-health-table")?.addEventListener("change", () => {
+    if (!state.reportDraft) return;
+    state.reportDraft.include_health_table = $("#report-include-health-table").checked;
+    saveReportDraft();
+    renderReportLivePreview();
   });
 
   $("#btn-report-sync-all")?.addEventListener("click", async () => {
     if (!state.dataset) return;
     const res = await apiJson(`/api/history/operations?dataset_id=${encodeURIComponent(state.dataset.dataset_id)}&limit=100`);
     const statsOps = (res.operations || []).filter((o) => o.category === "stats");
-    if (!statsOps.length) {
-      showToast("目前資料集尚未執行任何統計檢定", true);
+    const syncedPlots = loadSyncedReviewPlots(state.dataset.dataset_id);
+    if (!statsOps.length && !syncedPlots.length) {
+      showToast("目前資料集尚未執行任何統計檢定或繪圖", true);
       return;
     }
     for (const op of [...statsOps].reverse()) {
       await addOperationByIdToReport(op.dataset_id, op.operation_id);
     }
+    for (const p of [...syncedPlots].reverse()) {
+      addSyncedPlotRecordToReport(p);
+    }
     renderReportStudio();
-    showToast(`已同步匯入 ${statsOps.length} 項統計檢定至報告！`);
+    showToast(`已同步匯入 ${statsOps.length} 項統計檢定與 ${syncedPlots.length} 張圖表至報告！`);
+  });
+
+  $("#btn-report-auto-full")?.addEventListener("click", () => {
+    if (!state.reportDraft || !state.dataset) return;
+    const d = state.reportDraft;
+    const ds = state.dataset;
+    const hc = ds.health_check || {};
+    const rep = ds.missing_report || {};
+    const statsSecs = (d.sections || []).filter((s) => s.kind === "stats");
+    const figSecs = (d.sections || []).filter((s) => s.kind === "figure");
+    const names = Array.from(new Set(statsSecs.map((s) => s.title)));
+
+    const highlightLines = [
+      `• 資料規模與品質：共納入「${ds.filename}」有效樣本 n = ${ds.n_rows}（${ds.n_cols} 個變項），原始完整度 ${hc.completeness_pct ?? "—"}%，缺失值策略為「${rep.strategy_label || "成對排除"}」。`,
+      ...statsSecs.slice(0, 4).map((s) => `• ${s.title}：${(s.narrative || "").slice(0, 140)}`),
+    ];
+    if (figSecs.length) {
+      highlightLines.push(`• 視覺化成果：本報告共附帶 ${figSecs.length} 張出版級圖表（Figure 1–${figSecs.length}），皆已完成期刊級防重疊排版。`);
+    }
+
+    d.highlights = highlightLines.join("\n");
+    d.methods =
+      `本研究使用 PubStat Studio（演算法對標 SPSS、GraphPad Prism 與 R）執行生物統計分析，雙尾顯著水準設定為 α = 0.05。` +
+      `資料缺失值採「${rep.strategy_label || "成對排除"}」透明處置（排除 ${rep.rows_removed ?? 0} 列、填補 ${rep.total_imputed_cells ?? 0} 格）。` +
+      (names.length ? `依研究設計與變項型態，分別執行：${names.join("、")}。` : "") +
+      `母數檢定均附帶 Shapiro-Wilk 常態性與 Levene 變異數同質性檢核，並明確揭露有效樣本數 n、統計量、精確 p 值、95% 信賴區間與效應量；所有圖表以 Seaborn / Matplotlib 300+ DPI 產出。`;
+    d.conclusion =
+      `綜合上述 ${statsSecs.length} 項統計檢定與 ${figSecs.length} 張視覺化圖表結果，本研究已完整呈現「${ds.filename}」之主要組間差異／關聯趨勢與效應大小。` +
+      (hc.high_missing_columns?.length
+        ? `惟須注意高遺漏率變項（${hc.high_missing_columns.slice(0, 3).map((x) => `${x.column} ${x.missing_pct}%`).join("、")}）可能對推論造成潛在偏誤，建議後續搭配敏感度分析驗證。`
+        : "整體資料品質良好，結果具高度可重現性，後續可依臨床情境進一步探討機轉與外推性。");
+
+    saveReportDraft();
+    renderReportStudio();
+    showToast("✨ 已一鍵套用完整學術報告草稿（所有欄位皆可繼續自由編撰）！");
   });
 
   $("#btn-report-add-note")?.addEventListener("click", () => {
@@ -5942,15 +6678,17 @@ function bindReviewAndReportEvents() {
     const d = state.reportDraft;
     const md = [
       `# ${d.title}`,
+      ...(d.subtitle ? [`*${d.subtitle}*`] : []),
       `> 作者／單位：${d.author} ｜ 日期：${d.date} ｜ 資料集：${state.dataset?.filename || ""}`,
       "",
+      ...(d.highlights ? [`## 重點結論摘要（Executive Summary）`, d.highlights, ""] : []),
       `## 1. 研究背景與資料清理摘要`,
       d.background,
       "",
       `## 2. 統計分析方法`,
       d.methods,
       "",
-      `## 3. 統計分析結果`,
+      `## 3. 統計分析結果與圖表`,
       ...(d.sections || []).map((s, i) => `### 3.${i + 1} ${s.title}\n\n${s.narrative}\n`),
       `## 4. 綜合討論與結論`,
       d.conclusion,

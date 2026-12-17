@@ -4208,3 +4208,209 @@ th.num, td.num {
     animation: none !important;
   }
 }
+
+/* =========================================================================
+ * Plain-Language Explanations, Synced Review Plot Gallery & Academic Report
+ * ========================================================================= */
+.plain-explain-box {
+  margin: 0.75rem 0 0.95rem;
+  padding: 0.9rem 1.05rem;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #f3faf9 0%, #fffdf5 100%);
+  border: 1px solid rgba(15, 138, 126, 0.28);
+  border-left: 5px solid var(--mi-teal);
+  box-shadow: 0 3px 10px rgba(20, 34, 48, 0.05);
+}
+
+.plain-explain-box.sig-yes {
+  border-left-color: #c2410c;
+  background: linear-gradient(135deg, #fff9f2 0%, #fffdf8 100%);
+}
+
+.plain-explain-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.45rem;
+}
+
+.plain-explain-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--steel-dark);
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.plain-explain-list {
+  margin: 0;
+  padding-left: 1.15rem;
+  font-size: 0.85rem;
+  line-height: 1.65;
+  color: var(--ink-main);
+}
+
+.plain-explain-list li {
+  margin-bottom: 0.25rem;
+}
+
+.plot-explain-card {
+  margin-top: 0.85rem;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  background: #f7fafc;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--mi-teal);
+}
+
+.plot-explain-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.45rem;
+}
+
+.plot-explain-body {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.62;
+  color: var(--ink-main);
+}
+
+.review-plots-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 0.9rem;
+}
+
+.review-plot-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #ffffff;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 3px 10px rgba(20, 34, 48, 0.06);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.review-plot-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(20, 34, 48, 0.1);
+}
+
+.review-plot-card.in-report {
+  border-color: var(--mi-gold-deep);
+  box-shadow: 0 0 0 2px rgba(226, 162, 24, 0.18);
+}
+
+.review-plot-thumb {
+  background: #ffffff;
+  border-bottom: 1px solid var(--border);
+  padding: 0.55rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 170px;
+  max-height: 220px;
+  overflow: hidden;
+}
+
+.review-plot-thumb img {
+  max-width: 100%;
+  max-height: 205px;
+  object-fit: contain;
+  display: block;
+}
+
+.review-plot-body {
+  padding: 0.72rem 0.82rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  flex: 1;
+}
+
+.review-plot-title {
+  font-weight: 800;
+  font-size: 0.88rem;
+  color: var(--steel-dark);
+}
+
+.review-plot-meta {
+  font-size: 0.74rem;
+  color: var(--ink-light);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.review-plot-caption {
+  font-size: 0.79rem;
+  line-height: 1.52;
+  color: var(--ink-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.review-plot-actions {
+  margin-top: auto;
+  padding-top: 0.45rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+/* Enhanced Academic Report Paper Styling */
+.report-paper .rp-cover {
+  border-bottom: 2.5px solid #192938;
+  padding-bottom: 0.8rem;
+  margin-bottom: 1rem;
+}
+
+.report-paper .rp-subtitle {
+  font-size: 0.88rem;
+  color: #3f5568;
+  font-weight: 600;
+  margin-top: 0.2rem;
+}
+
+.report-paper .rp-callout {
+  background: #f4f8fb;
+  border: 1px solid #cbd9e6;
+  border-left: 4px solid #0f8a7e;
+  border-radius: 6px;
+  padding: 0.72rem 0.9rem;
+  margin: 0.75rem 0 1rem;
+}
+
+.report-paper .rp-callout-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #0f5f57;
+  margin-bottom: 0.3rem;
+  letter-spacing: 0.03em;
+}
+
+.report-paper .rp-table-caption {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #192938;
+  margin: 0.65rem 0 0.25rem;
+}
+
+.report-paper .rp-fig-caption {
+  font-size: 0.82rem;
+  color: #374151;
+  margin-top: 0.35rem;
+  text-align: left;
+  line-height: 1.5;
+}
