@@ -4416,62 +4416,55 @@ th.num, td.num {
 }
 
 /* =========================================================================
- * Laugh Floor Daily Joke Bar & Footer Signature ("made by 🌷")
+ * Sleek One-Line Footer ("made by 🌷" & Scream Recycler Tagline)
  * ========================================================================= */
-.site-footer .footer-inner {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.7rem;
-}
-
-.daily-joke-strip {
+.site-footer .footer-inner.footer-one-line {
   display: flex;
+  flex-direction: row;
   align-items: center;
-  gap: 0.7rem;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
   flex-wrap: wrap;
-  padding: 0.65rem 0.9rem;
-  border-radius: 10px;
-  background: linear-gradient(135deg, rgba(245, 195, 60, 0.16), rgba(15, 138, 126, 0.16));
-  border: 1px solid rgba(245, 195, 60, 0.45);
 }
 
-.daily-joke-pill {
+.footer-brand-sig {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.22rem 0.62rem;
-  border-radius: 999px;
-  background: var(--mi-gold);
-  color: #131d27;
-  font-size: 0.76rem;
-  font-weight: 800;
+  gap: 0.45rem;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
-.daily-joke-text {
-  flex: 1;
-  min-width: 220px;
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: #f3f7fb;
-  line-height: 1.55;
-}
-
-.footer-meta-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
-  flex-wrap: wrap;
+.footer-sep {
+  opacity: 0.45;
 }
 
 .footer-made-by {
-  text-align: center;
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   color: #f5c33c;
-  padding-top: 0.45rem;
-  border-top: 1px dashed rgba(255, 255, 255, 0.16);
+}
+
+.footer-scream-copy {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  color: #d6e4f0;
+  line-height: 1.45;
+}
+
+.footer-scream-tag {
+  display: inline-block;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(245, 195, 60, 0.18);
+  border: 1px solid rgba(245, 195, 60, 0.5);
+  color: #ffd866;
+  font-weight: 800;
+  font-size: 0.76rem;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
