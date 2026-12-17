@@ -8,7 +8,7 @@
   <link rel="shortcut icon" type="image/webp" href="static/assets/mi_logo.webp" />
   <link rel="apple-touch-icon" href="static/assets/mi_logo.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chiron-hei-hk-webfont@latest/css/vf.css" />
-  <link rel="stylesheet" href="static/styles.css?v=pages3" />
+  <link rel="stylesheet" href="static/styles.css?v=pages4" />
 </head>
 <body>
   <!-- Industrial Scare Floor progress bar -->
@@ -1295,7 +1295,7 @@
             </details>
 
             <details class="control-section" data-inspector-group="text" open>
-              <summary>4. 標題與座標軸標籤文字</summary>
+              <summary>4. 標題、圖例位置與防重疊文字間距</summary>
               <div class="section-body">
                 <div class="form-group">
                   <label class="field-label" for="plot-title">圖表主標題</label>
@@ -1316,12 +1316,42 @@
                     <label class="field-label" for="plot-legend-title">圖例標題</label>
                     <input type="text" id="plot-legend-title" placeholder="自動" />
                   </div>
-                  <div class="form-group" style="display:flex; align-items:flex-end;">
-                    <label class="checkbox-row">
-                      <input type="checkbox" id="plot-show-legend" checked />
-                      顯示圖例
-                    </label>
+                  <div class="form-group">
+                    <label class="field-label" for="plot-legend-pos">圖例位置（防遮擋）</label>
+                    <select id="plot-legend-pos">
+                      <option value="auto" selected>自動防重疊（多組自動移至圖外）</option>
+                      <option value="outside_right">圖外右側（絕對不遮資料）</option>
+                      <option value="outside_top">圖外上方（水平排列）</option>
+                      <option value="upper right">圖內右上</option>
+                      <option value="upper left">圖內左上</option>
+                      <option value="lower right">圖內右下</option>
+                      <option value="lower left">圖內左下</option>
+                    </select>
                   </div>
+                </div>
+                <div class="form-row-3">
+                  <div class="form-group">
+                    <label class="field-label" for="plot-title-pad">標題留白 (pt)</label>
+                    <input type="number" id="plot-title-pad" value="14" step="1" min="4" max="48" />
+                  </div>
+                  <div class="form-group">
+                    <label class="field-label" for="plot-label-pad">軸標籤距 (pt)</label>
+                    <input type="number" id="plot-label-pad" value="8" step="1" min="2" max="28" />
+                  </div>
+                  <div class="form-group">
+                    <label class="field-label" for="plot-sig-step">括號間距倍率</label>
+                    <input type="number" id="plot-sig-step" value="1.0" step="0.1" min="0.6" max="2.2" />
+                  </div>
+                </div>
+                <div style="display:flex; gap:1rem; flex-wrap:wrap; margin-top:0.2rem;">
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="plot-show-legend" checked />
+                    顯示圖例
+                  </label>
+                  <label class="checkbox-row" title="自動偵測長標籤旋轉 30°、將多組圖例移出圖外並拉大標題留白">
+                    <input type="checkbox" id="plot-auto-avoid-overlap" checked />
+                    自動防文字重疊
+                  </label>
                 </div>
               </div>
             </details>
@@ -1488,6 +1518,27 @@
                 <button type="button" id="btn-save-preset-inline" class="btn btn-steel btn-sm">儲存版型</button>
                 <button type="button" id="btn-refresh-plot" class="btn btn-secondary btn-sm">重新算繪</button>
               </div>
+            </div>
+
+            <!-- Smart Natural-Language Plot Fine-Tuning Command Box -->
+            <div class="plot-ai-cmd-box" id="plot-ai-command-bar">
+              <div class="plot-ai-cmd-head">
+                <strong>智慧圖表細節指令調整區</strong>
+                <span>輸入中文或英文指令即可即時微調字級、間距、圖例位置、座標範圍與防重疊排版</span>
+              </div>
+              <div class="plot-ai-cmd-row">
+                <input type="text" id="plot-ai-command-input" placeholder="例：圖例移到圖外右側、標題放大到15、X軸旋轉35度、避免文字重疊、改Nature配色、Y軸0到120" />
+                <button type="button" id="btn-apply-plot-command" class="btn btn-gold btn-sm">套用指令</button>
+              </div>
+              <div class="plot-ai-quick-chips">
+                <button type="button" class="btn btn-secondary btn-xs js-plot-quick-cmd" data-cmd="避免文字重疊、間距拉大、圖例移到圖外右側">一鍵防重疊</button>
+                <button type="button" class="btn btn-secondary btn-xs js-plot-quick-cmd" data-cmd="圖例移到圖外上方">圖例移上方</button>
+                <button type="button" class="btn btn-secondary btn-xs js-plot-quick-cmd" data-cmd="X軸旋轉35度">X軸斜35°</button>
+                <button type="button" class="btn btn-secondary btn-xs js-plot-quick-cmd" data-cmd="海報字體放大">海報大字級</button>
+                <button type="button" class="btn btn-secondary btn-xs js-plot-quick-cmd" data-cmd="顯示精確p值">顯示精確 p 值</button>
+                <button type="button" class="btn btn-secondary btn-xs js-plot-quick-cmd" data-cmd="改色盲友善配色">色盲友善配色</button>
+              </div>
+              <div id="plot-ai-command-feedback" class="plot-ai-cmd-feedback hidden"></div>
             </div>
 
             <div id="plot-canvas" class="canvas-frame">
@@ -1681,7 +1732,7 @@
   </main>
 
   <div id="toast" class="toast"></div>
-  <script src="static/pyodide-bridge.js?v=pages3"></script>
-  <script src="static/app.js?v=pages3"></script>
+  <script src="static/pyodide-bridge.js?v=pages4"></script>
+  <script src="static/app.js?v=pages4"></script>
 </body>
 </html>

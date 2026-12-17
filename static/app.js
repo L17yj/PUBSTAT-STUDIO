@@ -46,12 +46,16 @@ const PLOT_LABELS = {
 };
 
 const ROLE_LABELS = {
-  continuous: "連續變項 (continuous)",
-  categorical: "類別變項 (categorical)",
-  binary: "二元變項 (binary)",
-  id: "識別碼 (id)",
-  datetime: "日期時間 (datetime)",
+  continuous: "連續數值",
+  categorical: "類別變項",
+  binary: "二元變項",
+  id: "識別碼",
+  datetime: "日期時間",
 };
+
+function roleLabelZh(role) {
+  return ROLE_LABELS[role] || role || "未分類";
+}
 
 const state = {
   activeTab: "home",
@@ -380,7 +384,7 @@ function renderDataConveyorBelt() {
               <div class="belt-mini-stat">有效 n：<strong>${c.non_null_count}</strong></div>
               <div class="belt-mini-stat">遺漏：<strong style="color:${c.missing_count > 0 ? "#c9372c" : "#1fa866"};">${c.missing_count} (${c.missing_pct}%)</strong></div>
               <div class="belt-mini-stat">水準數：<strong>${c.n_unique}</strong></div>
-              <div class="belt-mini-stat">偵測：<strong>${esc(c.auto_role)}</strong></div>
+              <div class="belt-mini-stat">偵測：<strong>${esc(roleLabelZh(c.auto_role))}</strong></div>
             </div>
             <div class="belt-samples-preview" title="${samples}">範例：${samples || "—"}</div>
             <select class="belt-role-select" data-col="${esc(c.name)}" aria-label="調整 ${esc(c.name)} 型態">
@@ -419,7 +423,7 @@ function renderDataConveyorBelt() {
             <div>
               <strong style="color:var(--steel-dark); font-size:0.96rem;">⚙️ 聚焦檢閱變項：${esc(col.name)}</strong>
               <span style="margin-left:0.5rem; font-size:0.8rem; color:var(--ink-muted);">
-                型態：${esc(col.role)} ｜ 有效樣本：${col.non_null_count} ｜ 遺漏：${col.missing_count} (${col.missing_pct}%) ｜ 不重複水準：${col.n_unique}
+                型態：${esc(roleLabelZh(col.role))} ｜ 有效樣本：${col.non_null_count} ｜ 遺漏：${col.missing_count} (${col.missing_pct}%) ｜ 不重複水準：${col.n_unique}
               </span>
             </div>
             <button type="button" class="btn btn-secondary btn-xs" id="btn-close-spotlight">關閉檢閱</button>
@@ -3137,6 +3141,24 @@ async function initApp() {
   $("#btn-download-svg").addEventListener("click", () => downloadPlot("svg"));
   $("#btn-add-plot-to-report")?.addEventListener("click", addCurrentPlotToReport);
 
+  $("#btn-apply-plot-command")?.addEventListener("click", () => {
+    applySmartPlotCommand($("#plot-ai-command-input")?.value || "");
+  });
+  $("#plot-ai-command-input")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      applySmartPlotCommand($("#plot-ai-command-input")?.value || "");
+    }
+  });
+  $$(".js-plot-quick-cmd").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const cmd = btn.dataset.cmd || "";
+      const inp = $("#plot-ai-command-input");
+      if (inp) inp.value = cmd;
+      applySmartPlotCommand(cmd);
+    });
+  });
+
   // Bind Dataset Analysis Review Hub & Editable Report Builder events
   bindReviewAndReportEvents();
 
@@ -3329,7 +3351,7 @@ function onDatasetLoaded(data, resetStats = true) {
       return `
         <tr>
           <td><strong>${esc(c.name)}</strong></td>
-          <td><span class="badge badge-slate">${esc(c.auto_role)}</span></td>
+          <td><span class="badge badge-slate">${esc(roleLabelZh(c.auto_role))}</span></td>
           <td>
             <select class="role-override-select" data-col="${esc(c.name)}" style="min-width:165px;">
               ${options}
@@ -3386,7 +3408,7 @@ function buildSelectOptions(cols, selectedVal = null, includeEmptyLabel = null) 
   let html = includeEmptyLabel ? `<option value="">${esc(includeEmptyLabel)}</option>` : "";
   cols.forEach((c, idx) => {
     const isSel = selectedVal ? c.name === selectedVal : (!includeEmptyLabel && idx === 0);
-    html += `<option value="${esc(c.name)}" ${isSel ? "selected" : ""}>${esc(c.name)} (${esc(c.role)})</option>`;
+    html += `<option value="${esc(c.name)}" ${isSel ? "selected" : ""}>${esc(c.name)}（${esc(roleLabelZh(c.role))}）</option>`;
   });
   return html;
 }
@@ -3561,7 +3583,7 @@ function renderColumnExclusionGrid() {
             ${stateBadge}
           </div>
           <div class="col-ex-meta">
-            <span class="badge badge-slate">${esc(c.role)}</span>
+            <span class="badge badge-slate">${esc(roleLabelZh(c.role))}</span>
             ${missBadge}
             <span>水準數：${c.n_unique}</span>
           </div>
@@ -3650,7 +3672,7 @@ function renderStatsDynamicFields() {
     const checks = targetList
       .map((c) => {
         const checked = t === "table1" ? "checked" : c.role === "continuous" ? "checked" : "";
-        return `<label class="checkbox-row"><input type="checkbox" class="desc-col-check" value="${esc(c.name)}" ${checked} /> ${esc(c.name)} <span class="badge badge-slate">${esc(c.role)}</span></label>`;
+        return `<label class="checkbox-row"><input type="checkbox" class="desc-col-check" value="${esc(c.name)}" ${checked} /> ${esc(c.name)} <span class="badge badge-slate">${esc(roleLabelZh(c.role))}</span></label>`;
       })
       .join("");
     const defGroup = t === "table1" ? (catCols[0]?.name || null) : null;
@@ -3858,7 +3880,7 @@ function renderStatsDynamicFields() {
     } else {
       const covCandidates = allCols.filter((c) => c.name !== timeGuess && c.name !== eventGuess);
       const covChecks = (covCandidates.length ? covCandidates : allCols)
-        .map((c, idx) => `<label class="checkbox-row"><input type="checkbox" class="cox-cov-check" value="${esc(c.name)}" ${idx < 2 ? "checked" : ""} /> ${esc(c.name)} <span class="badge badge-slate">${esc(c.role)}</span></label>`)
+        .map((c, idx) => `<label class="checkbox-row"><input type="checkbox" class="cox-cov-check" value="${esc(c.name)}" ${idx < 2 ? "checked" : ""} /> ${esc(c.name)} <span class="badge badge-slate">${esc(roleLabelZh(c.role))}</span></label>`)
         .join("");
       wrap.innerHTML = `
         <div class="form-group">
@@ -5039,6 +5061,11 @@ function collectPlotConfig(exportFormat = "png") {
     ylabel: $("#plot-ylabel").value,
     legend_title: $("#plot-legend-title").value,
     show_legend: $("#plot-show-legend").checked,
+    legend_position: $("#plot-legend-pos")?.value || "auto",
+    title_pad: parseFloat($("#plot-title-pad")?.value || "14"),
+    label_pad: parseFloat($("#plot-label-pad")?.value || "8"),
+    sig_step_scale: parseFloat($("#plot-sig-step")?.value || "1.0"),
+    auto_avoid_overlap: $("#plot-auto-avoid-overlap") ? $("#plot-auto-avoid-overlap").checked : true,
 
     xmin: parseOptionalFloat("#plot-xmin"),
     xmax: parseOptionalFloat("#plot-xmax"),
@@ -5066,6 +5093,163 @@ function collectPlotConfig(exportFormat = "png") {
     sig_style: $("#plot-sig-style").value,
     significance_annotations: state.sigAnnotations,
   };
+}
+
+function applySmartPlotCommand(rawCmd) {
+  const cmd = (rawCmd || "").trim();
+  if (!cmd) {
+    showToast("請先輸入調整指令，或點擊下方快捷按鈕", true);
+    return;
+  }
+  const low = cmd.toLowerCase();
+  const changes = [];
+  const bumpNum = (sel, delta, minV, maxV) => {
+    const el = $(sel);
+    if (!el) return;
+    const cur = parseFloat(el.value || "10");
+    el.value = String(Math.max(minV, Math.min(maxV, Number((cur + delta).toFixed(1)))));
+  };
+
+  if (/重疊|overlap|擁擠|拉大間距|間距拉大|防重疊/.test(low)) {
+    if ($("#plot-auto-avoid-overlap")) $("#plot-auto-avoid-overlap").checked = true;
+    if ($("#plot-legend-pos")) $("#plot-legend-pos").value = "outside_right";
+    if ($("#plot-title-pad")) $("#plot-title-pad").value = "18";
+    if ($("#plot-label-pad")) $("#plot-label-pad").value = "11";
+    if ($("#plot-sig-step")) $("#plot-sig-step").value = "1.3";
+    if ($("#plot-xrot") && Number($("#plot-xrot").value || 0) === 0) $("#plot-xrot").value = "30";
+    changes.push("啟用自動防重疊、圖例移至圖外右側、拉大標題／軸標籤／括號間距並微斜 X 軸");
+  }
+  if (/海報|poster|大字/.test(low)) {
+    $("#plot-title-size").value = "18";
+    $("#plot-axis-size").value = "15";
+    $("#plot-tick-size").value = "13";
+    $("#plot-legend-size").value = "13";
+    $("#plot-ann-size").value = "13";
+    $("#plot-width").value = "180";
+    $("#plot-height").value = "125";
+    $("#plot-unit").value = "mm";
+    changes.push("套用研討會海報大字級（13–18 pt）與寬版尺寸");
+  }
+  if (/圖例.*右|右.*圖例|outside.?right/.test(low)) {
+    if ($("#plot-show-legend")) $("#plot-show-legend").checked = true;
+    if ($("#plot-legend-pos")) $("#plot-legend-pos").value = "outside_right";
+    changes.push("圖例移至圖外右側");
+  } else if (/圖例.*上|上.*圖例|outside.?top/.test(low)) {
+    if ($("#plot-show-legend")) $("#plot-show-legend").checked = true;
+    if ($("#plot-legend-pos")) $("#plot-legend-pos").value = "outside_top";
+    changes.push("圖例移至圖外上方");
+  } else if (/隱藏圖例|拿掉圖例|不要圖例|hide legend/.test(low)) {
+    if ($("#plot-show-legend")) $("#plot-show-legend").checked = false;
+    changes.push("隱藏圖例");
+  } else if (/顯示圖例/.test(low)) {
+    if ($("#plot-show-legend")) $("#plot-show-legend").checked = true;
+    changes.push("顯示圖例");
+  }
+
+  const mRot = cmd.match(/(?:旋轉|斜|rotate|angle)\s*(-?\d+(?:\.\d+)?)/i);
+  if (mRot && $("#plot-xrot")) {
+    $("#plot-xrot").value = mRot[1];
+    changes.push(`X 軸標籤旋轉 ${mRot[1]}°`);
+  }
+
+  const mTitleSz = cmd.match(/標題[^\d]{0,6}(\d+(?:\.\d+)?)/);
+  if (mTitleSz) {
+    $("#plot-title-size").value = mTitleSz[1];
+    changes.push(`主標題字級 ${mTitleSz[1]} pt`);
+  }
+  const mAxisSz = cmd.match(/軸標籤[^\d]{0,6}(\d+(?:\.\d+)?)/);
+  if (mAxisSz) {
+    $("#plot-axis-size").value = mAxisSz[1];
+    changes.push(`軸標籤字級 ${mAxisSz[1]} pt`);
+  }
+  const mTickSz = cmd.match(/刻度[^\d]{0,6}(\d+(?:\.\d+)?)/);
+  if (mTickSz) {
+    $("#plot-tick-size").value = mTickSz[1];
+    changes.push(`刻度字級 ${mTickSz[1]} pt`);
+  }
+  if (/字.*放大|放大.*字|字大一點/.test(low) && !/海報/.test(low)) {
+    bumpNum("#plot-title-size", 2, 6, 32);
+    bumpNum("#plot-axis-size", 1.5, 6, 28);
+    bumpNum("#plot-tick-size", 1.5, 5, 24);
+    bumpNum("#plot-legend-size", 1.5, 5, 24);
+    changes.push("全圖字級放大 +1.5~2 pt");
+  } else if (/字.*縮小|縮小.*字|字小一點/.test(low)) {
+    bumpNum("#plot-title-size", -1.5, 6, 32);
+    bumpNum("#plot-axis-size", -1, 6, 28);
+    bumpNum("#plot-tick-size", -1, 5, 24);
+    bumpNum("#plot-legend-size", -1, 5, 24);
+    changes.push("全圖字級縮小 -1~1.5 pt");
+  }
+
+  const mYLim = cmd.match(/y軸?\s*(-?\d+(?:\.\d+)?)\s*(?:到|~|-|至)\s*(-?\d+(?:\.\d+)?)/i);
+  if (mYLim) {
+    $("#plot-ymin").value = mYLim[1];
+    $("#plot-ymax").value = mYLim[2];
+    changes.push(`Y 軸範圍 [${mYLim[1]}, ${mYLim[2]}]`);
+  }
+  const mXLim = cmd.match(/x軸?\s*(-?\d+(?:\.\d+)?)\s*(?:到|~|-|至)\s*(-?\d+(?:\.\d+)?)/i);
+  if (mXLim) {
+    $("#plot-xmin").value = mXLim[1];
+    $("#plot-xmax").value = mXLim[2];
+    changes.push(`X 軸範圍 [${mXLim[1]}, ${mXLim[2]}]`);
+  }
+
+  if (/精確\s*p|p\s*值|p_value/.test(low)) {
+    $("#plot-show-sig").checked = true;
+    $("#plot-sig-style").value = "p_value";
+    changes.push("顯著標記改為精確 p 值");
+  } else if (/星號/.test(low)) {
+    $("#plot-show-sig").checked = true;
+    $("#plot-sig-style").value = "stars";
+    changes.push("顯著標記改為星號");
+  }
+
+  if (/透明背景|transparent/.test(low)) {
+    $("#plot-transparent").checked = true;
+    changes.push("啟用透明背景");
+  }
+  if (/隱藏散點|不要散點/.test(low)) {
+    $("#plot-show-points").checked = false;
+    changes.push("隱藏原始散點");
+  } else if (/顯示散點/.test(low)) {
+    $("#plot-show-points").checked = true;
+    changes.push("顯示原始散點");
+  }
+
+  const palMap = [
+    [/nature|npg/i, "npg", "Nature (NPG)"],
+    [/nejm/i, "nejm", "NEJM"],
+    [/lancet/i, "lancet", "Lancet"],
+    [/jama/i, "jama", "JAMA"],
+    [/色盲|okabe/i, "okabe_ito", "Okabe-Ito 色盲友善"],
+    [/prism/i, "prism", "Prism Classic"],
+    [/怪獸|scare/i, "scare_floor", "Monsters Scare Floor"],
+  ];
+  for (const [re, id, lbl] of palMap) {
+    if (re.test(cmd)) {
+      $("#plot-palette").value = id;
+      renderPaletteSwatches();
+      changes.push(`配色切換為 ${lbl}`);
+      break;
+    }
+  }
+
+  const fb = $("#plot-ai-command-feedback");
+  if (!changes.length) {
+    if (fb) {
+      fb.classList.remove("hidden");
+      fb.textContent = "未辨識到具體參數關鍵字，可試試：「避免文字重疊」、「圖例移到圖外右側」、「標題放大到15」、「X軸旋轉35度」、「Y軸0到100」、「改Nature配色」。";
+    }
+    showToast("請輸入包含字級／旋轉／圖例／間距／配色等關鍵字的指令", true);
+    return;
+  }
+
+  if (fb) {
+    fb.classList.remove("hidden");
+    fb.textContent = `✓ 已即時套用：${changes.join("；")}`;
+  }
+  showToast(`已依指令微調圖表：${changes[0]}`);
+  if (state.dataset) renderPlotPreview();
 }
 
 function schedulePlotPreview(delayMs = 250) {
