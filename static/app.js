@@ -208,7 +208,7 @@ function _playGlassNote(ctx, freq, startTime, duration, volume = 0.055) {
   osc2.stop(startTime + duration + 0.02);
 }
 
-const SCREAM_AUDIO_URL = "static/assets/scream_sfx.mp3";
+const SCREAM_AUDIO_URL = "static/assets/scream_sfx.mp3?v=2";
 let screamAudio = null;
 let screamStopTimer = null;
 
@@ -239,21 +239,9 @@ function playFactoryTone(kind = "chime") {
     clearTimeout(screamStopTimer);
     audio.pause();
     audio.currentTime = 0;
-    audio.volume = kind === "chime" ? 0.65 : 0.88;
+    audio.volume = kind === "chime" ? 0.72 : 0.92;
     const p = audio.play();
     if (p && typeof p.catch === "function") p.catch(() => {});
-
-    // On light tab/button clicks play a snappy 1.15s burst; on surge/2319 play the full clip!
-    if (kind === "chime") {
-      screamStopTimer = setTimeout(() => {
-        try {
-          audio.pause();
-          audio.currentTime = 0;
-        } catch {
-          /* ignore */
-        }
-      }, 1150);
-    }
   } catch {
     /* ignore audio playback restrictions */
   }
