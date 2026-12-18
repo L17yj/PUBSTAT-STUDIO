@@ -235,13 +235,35 @@ function stopScreamAudio() {
 function playFactoryTone(kind = "chime") {
   if (!sfxEnabled) return;
   try {
-    const audio = _getScreamAudio();
-    clearTimeout(screamStopTimer);
-    audio.pause();
-    audio.currentTime = 0;
-    audio.volume = kind === "chime" ? 0.72 : 0.92;
-    const p = audio.play();
-    if (p && typeof p.catch === "function") p.catch(() => {});
+    // Only trigger the real scream MP3 when the energy canister reaches 100%!
+    if (kind === "scream" || currentEnergyPct >= 100) {
+      const audio = _getScreamAudio();
+      clearTimeout(screamStopTimer);
+      audio.pause();
+      audio.currentTime = 0;
+      audio.volume = 0.92;
+      const p = audio.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+      return;
+    }
+
+    // Below 100%: crisp, pleasant "ding-ding" glass chime
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return;
+    if (!audioCtx) audioCtx = new AudioCtor();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+
+    const now = audioCtx.currentTime;
+    if (kind === "surge") {
+      _playGlassNote(audioCtx, 880.0, now, 0.16, 0.055);
+      _playGlassNote(audioCtx, 1174.66, now + 0.085, 0.24, 0.06);
+    } else if (kind === "2319") {
+      _playGlassNote(audioCtx, 659.25, now, 0.14, 0.06);
+      _playGlassNote(audioCtx, 523.25, now + 0.11, 0.2, 0.06);
+    } else {
+      _playGlassNote(audioCtx, 987.77, now, 0.12, 0.045);
+      _playGlassNote(audioCtx, 1318.51, now + 0.075, 0.18, 0.045);
+    }
   } catch {
     /* ignore audio playback restrictions */
   }
@@ -648,6 +670,7 @@ function spawnEnergySparkles(originEl, count = 14) {
 }
 
 function setEnergyLevel(pct, { surge = false, sparkleFrom = null } = {}) {
+  const prevPct = currentEnergyPct;
   const clamped = Math.max(12, Math.min(100, Math.round(pct)));
   currentEnergyPct = clamped;
   const fill = $("#canister-fill");
@@ -661,11 +684,12 @@ function setEnergyLevel(pct, { surge = false, sparkleFrom = null } = {}) {
   if (label) {
     label.textContent = clamped >= 100 ? "MAX!" : `${clamped}%`;
   }
-  if (surge && widget) {
+  const justHitMax = prevPct < 100 && clamped >= 100;
+  if ((surge || justHitMax) && widget) {
     widget.classList.remove("surge");
     void widget.offsetWidth;
     widget.classList.add("surge");
-    playFactoryTone("surge");
+    playFactoryTone(clamped >= 100 ? "scream" : "surge");
     spawnEnergySparkles(sparkleFrom || widget, clamped >= 95 ? 20 : 12);
   }
 }
@@ -676,15 +700,15 @@ function initMonsters3DInteractions() {
   initOverheadDoorVault();
   initConveyorControls();
 
-  // SFX Toggle (User's Real Scream MP3)
+  // SFX Toggle (Ding-ding chime < 100%, real scream MP3 at 100%!)
   $("#btn-sfx-toggle")?.addEventListener("click", (e) => {
     sfxEnabled = !sfxEnabled;
     const btn = e.currentTarget;
     btn.setAttribute("aria-pressed", String(sfxEnabled));
-    btn.textContent = sfxEnabled ? "😱 尖叫開" : "🔇 音效";
+    btn.textContent = sfxEnabled ? "🔊 音效開" : "🔇 音效";
     if (sfxEnabled) playFactoryTone("surge");
     else stopScreamAudio();
-    showToast(sfxEnabled ? "😱 已開啟尖叫回收器真實尖叫音效！" : "🔇 已關閉尖叫音效");
+    showToast(sfxEnabled ? "🔊 已開啟音效（未滿 100% 為叮叮聲，集滿 100% 啟動尖叫聲！）" : "🔇 已關閉音效");
   });
 
   // CODE 23-19 Easter Egg & Hero Belt Jump
