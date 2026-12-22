@@ -114,7 +114,7 @@
 
       currentStep = "3/4 解開 PubStat Studio 核心與 Seaborn / Excel 模組";
       setStatus("🚪 [3/4] 解開 PubStat Studio 分析核心（內建 Seaborn 與 Excel 模組）…");
-      const bundleUrl = new URL("static/py/pubstat_core.zip?v=pages7", document.baseURI).href;
+      const bundleUrl = new URL("static/py/pubstat_core.zip?v=pages19", document.baseURI).href;
       const bundleResp = await nativeFetch(bundleUrl, { cache: "no-cache" });
       if (!bundleResp.ok) throw new Error(`無法載入分析核心 pubstat_core.zip（HTTP ${bundleResp.status}）`);
       pyodide.unpackArchive(await bundleResp.arrayBuffer(), "zip", { extractDir: HOME });

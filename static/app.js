@@ -4249,18 +4249,18 @@ function buildPlainStatsExplanation(res) {
         : `線性迴歸斜率未達統計顯著（${pWord(p)}，R² = ${fmtNum(res.r_squared, 3)}），此自變項對依變項的線性預測力不足。`
     );
   } else if (t === "kaplan_meier") {
-    const lr = res.logrank;
+    const lr = res.results?.logrank ?? res.logrank;
     if (lr && lr.p_value != null) {
       sigFlag = lr.p_value < alpha;
       badgeText = sigFlag ? "組間存活曲線達顯著差異" : "組間存活曲線無顯著差異";
       bullets.push(
         sigFlag
-          ? `Log-rank 檢定顯示各組存活曲線具統計顯著差異（${pWord(lr.p_value)}），代表不同組別的存活時間分布明顯不同。`
-          : `Log-rank 檢定顯示各組存活曲線未達統計顯著差異（${pWord(lr.p_value)}），各組存活趨勢相近。`
+          ? `Log-rank 檢定顯示各組存活曲線具統計顯著差異（χ² = ${fmtNum(lr.chi2, 3)}，${pWord(lr.p_value)}），代表不同組別的整體存活分布明顯不同。`
+          : `Log-rank 檢定顯示各組存活曲線未達統計顯著差異（χ² = ${fmtNum(lr.chi2, 3)}，${pWord(lr.p_value)}），各組存活趨勢相近。`
       );
     } else {
       badgeText = "單組存活概況";
-      const g0 = (res.groups || [])[0];
+      const g0 = (res.results?.groups || res.groups || [])[0];
       if (g0) {
         bullets.push(`共追蹤 ${g0.n} 筆樣本，發生事件 ${g0.events} 筆、設限 ${g0.censored} 筆；中位存活時間為 ${g0.median_survival != null ? fmtNum(g0.median_survival, 2) : "尚未達到 (NR)"}。`);
       }
@@ -4279,16 +4279,17 @@ function buildPlainStatsExplanation(res) {
         : `單變項 Cox 迴歸共檢定 ${rows.length} 項指標，皆未達統計顯著（p ≥ ${alpha}）。`
     );
   } else if (t === "cox_ph") {
-    const coefs = res.coefficients || [];
+    const coefs = res.results?.coefficients || res.coefficients || [];
+    const cIndex = res.results?.concordance_index ?? res.concordance_index;
     const sigCoefs = coefs.filter((c) => c.p_value != null && c.p_value < alpha);
     sigFlag = sigCoefs.length > 0;
     badgeText = sigFlag ? `${sigCoefs.length} 項共變數達顯著風險因子` : "各共變數皆未達顯著風險";
     bullets.push(
       sigFlag
-        ? `Cox 比例風險模型（C-index = ${fmtNum(res.concordance_index, 3)}）辨識出顯著風險因子：${sigCoefs
+        ? `Cox 比例風險模型（C-index = ${fmtNum(cIndex, 3)}）辨識出顯著風險因子：${sigCoefs
             .map((c) => `${c.covariate}（HR = ${fmtNum(c.hazard_ratio, 2)}，${Number(c.hazard_ratio) > 1 ? "風險增加" : "保護因子"}，${pWord(c.p_value)}）`)
             .join("；")}。`
-        : `Cox 比例風險模型（C-index = ${fmtNum(res.concordance_index, 3)}）中所有納入共變數皆未達統計顯著（p ≥ ${alpha}）。`
+        : `Cox 比例風險模型（C-index = ${fmtNum(cIndex, 3)}）中所有納入共變數皆未達統計顯著（p ≥ ${alpha}）。`
     );
   }
 
