@@ -29,7 +29,8 @@ const TEST_LABELS = {
   correlation: "相關係數分析",
   linear_regression: "簡單線性迴歸",
   kaplan_meier: "Kaplan-Meier 存活分析",
-  cox_ph: "Cox 比例風險迴歸",
+  univariate_cox: "單變項 Cox 比例風險迴歸",
+  cox_ph: "多變項 Cox 比例風險迴歸",
 };
 
 const PLOT_LABELS = {
@@ -43,6 +44,7 @@ const PLOT_LABELS = {
   grouped_bar: "分組計數長條",
   hist_kde: "直方圖＋KDE",
   km_curve: "Kaplan-Meier 存活曲線",
+  forest_plot: "森林圖（Forest Plot）",
 };
 
 const ROLE_LABELS = {
@@ -208,53 +210,17 @@ function _playGlassNote(ctx, freq, startTime, duration, volume = 0.055) {
   osc2.stop(startTime + duration + 0.02);
 }
 
-const SCREAM_AUDIO_URL = "static/assets/scream_sfx.mp3?v=2";
-let screamAudio = null;
-let screamStopTimer = null;
-
-function _getScreamAudio() {
-  if (!screamAudio) {
-    screamAudio = new Audio(SCREAM_AUDIO_URL);
-    screamAudio.preload = "auto";
-  }
-  return screamAudio;
-}
-
-function stopScreamAudio() {
-  clearTimeout(screamStopTimer);
-  if (screamAudio) {
-    try {
-      screamAudio.pause();
-      screamAudio.currentTime = 0;
-    } catch {
-      /* ignore */
-    }
-  }
-}
-
 function playFactoryTone(kind = "chime") {
   if (!sfxEnabled) return;
   try {
-    // Only trigger the real scream MP3 when the energy canister reaches 100%!
-    if (kind === "scream" || currentEnergyPct >= 100) {
-      const audio = _getScreamAudio();
-      clearTimeout(screamStopTimer);
-      audio.pause();
-      audio.currentTime = 0;
-      audio.volume = 0.92;
-      const p = audio.play();
-      if (p && typeof p.catch === "function") p.catch(() => {});
-      return;
-    }
-
-    // Below 100%: crisp, pleasant "ding-ding" glass chime
+    // Pure crisp glass "ding-ding" chime (no scream audio)
     const AudioCtor = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtor) return;
     if (!audioCtx) audioCtx = new AudioCtor();
     if (audioCtx.state === "suspended") audioCtx.resume();
 
     const now = audioCtx.currentTime;
-    if (kind === "surge") {
+    if (kind === "surge" || currentEnergyPct >= 100) {
       _playGlassNote(audioCtx, 880.0, now, 0.16, 0.055);
       _playGlassNote(audioCtx, 1174.66, now + 0.085, 0.24, 0.06);
     } else if (kind === "2319") {
@@ -689,7 +655,7 @@ function setEnergyLevel(pct, { surge = false, sparkleFrom = null } = {}) {
     widget.classList.remove("surge");
     void widget.offsetWidth;
     widget.classList.add("surge");
-    playFactoryTone(clamped >= 100 ? "scream" : "surge");
+    playFactoryTone("surge");
     spawnEnergySparkles(sparkleFrom || widget, clamped >= 95 ? 20 : 12);
   }
 }
@@ -700,15 +666,14 @@ function initMonsters3DInteractions() {
   initOverheadDoorVault();
   initConveyorControls();
 
-  // SFX Toggle (Ding-ding chime < 100%, real scream MP3 at 100%!)
+  // SFX Toggle (Clean glass ding-ding chime only)
   $("#btn-sfx-toggle")?.addEventListener("click", (e) => {
     sfxEnabled = !sfxEnabled;
     const btn = e.currentTarget;
     btn.setAttribute("aria-pressed", String(sfxEnabled));
     btn.textContent = sfxEnabled ? "🔊 音效開" : "🔇 音效";
     if (sfxEnabled) playFactoryTone("surge");
-    else stopScreamAudio();
-    showToast(sfxEnabled ? "🔊 已開啟音效（未滿 100% 為叮叮聲，集滿 100% 啟動尖叫聲！）" : "🔇 已關閉音效");
+    showToast(sfxEnabled ? "🔊 已開啟清脆玻璃叮叮音效" : "🔇 已關閉音效");
   });
 
   // CODE 23-19 Easter Egg & Hero Belt Jump
@@ -3293,9 +3258,11 @@ async function configureDataset(patch) {
 
 function onDatasetLoaded(data, resetStats = true) {
   state.dataset = data;
+  state.reviewDatasetId = data.dataset_id;
   if (resetStats) {
     state.lastStatsResult = null;
     state.sigAnnotations = [];
+    state.forestItems = [];
     state.groupFilter = null;
   }
 
@@ -3430,22 +3397,29 @@ function onDatasetLoaded(data, resetStats = true) {
   });
 
   const colNames = data.columns.map((c) => c.name);
-  const thead = `<thead><tr>${colNames.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>`;
+  const thead = `<thead><tr><th class="row-num-cell">#</th>${colNames.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>`;
   const rowsHtml = data.preview
-    .map((row) => {
+    .map((row, rIdx) => {
       const tds = colNames
         .map((col) => {
           const v = row[col];
-          if (v === null || v === undefined) return `<td class="na-cell">NA</td>`;
-          return `<td>${esc(v)}</td>`;
+          if (v === null || v === undefined || v === "") return `<td class="na-cell">NA</td>`;
+          const s = String(v);
+          return `<td title="${esc(s)}">${esc(s)}</td>`;
         })
         .join("");
-      return `<tr>${tds}</tr>`;
+      return `<tr><td class="row-num-cell">${rIdx + 1}</td>${tds}</tr>`;
     })
     .join("");
   $("#preview-table").innerHTML = `${thead}<tbody>${rowsHtml}</tbody>`;
 
-  refreshAllSyncedScrollbars();
+  $$(".table-accordion").forEach((det) => {
+    if (!det.dataset.scrollBound) {
+      det.dataset.scrollBound = "1";
+      det.addEventListener("toggle", () => setTimeout(refreshAllSyncedScrollbars, 40));
+    }
+  });
+  setTimeout(refreshAllSyncedScrollbars, 50);
   renderDataConveyorBelt();
   renderStatsDynamicFields();
   populatePlotColumnSelectors();
@@ -3908,7 +3882,7 @@ function renderStatsDynamicFields() {
         <select id="stat-y-col">${buildSelectOptions(contCols, defY)}</select>
       </div>
     `;
-  } else if (t === "kaplan_meier" || t === "cox_ph") {
+  } else if (t === "kaplan_meier" || t === "cox_ph" || t === "univariate_cox") {
     const timeGuess =
       contCols.find((c) => /time|month|day|year|surv|follow|duration|os|pfs/i.test(c.name))?.name ||
       contCols[0]?.name;
@@ -4000,7 +3974,7 @@ async function runStatisticalTest() {
     payload.time_col = $("#stat-time-col").value;
     payload.event_col = $("#stat-event-col").value;
     payload.group_col = $("#stat-group-col").value || null;
-  } else if (testType === "cox_ph") {
+  } else if (testType === "cox_ph" || testType === "univariate_cox") {
     payload.time_col = $("#stat-time-col").value;
     payload.event_col = $("#stat-event-col").value;
     payload.columns = $$(".cox-cov-check:checked").map((el) => el.value);
@@ -4291,6 +4265,19 @@ function buildPlainStatsExplanation(res) {
         bullets.push(`共追蹤 ${g0.n} 筆樣本，發生事件 ${g0.events} 筆、設限 ${g0.censored} 筆；中位存活時間為 ${g0.median_survival != null ? fmtNum(g0.median_survival, 2) : "尚未達到 (NR)"}。`);
       }
     }
+  } else if (t === "univariate_cox") {
+    const rows = res.results?.rows || [];
+    const sigRows = rows.filter((c) => c.p_value != null && c.p_value < alpha);
+    sigFlag = sigRows.length > 0;
+    badgeText = sigFlag ? `篩選出 ${sigRows.length} 項顯著風險因子` : "各變項單變項皆未達顯著";
+    bullets.push(
+      sigFlag
+        ? `單變項 Cox 迴歸共檢定 ${rows.length} 項預測指標，其中 ${sigRows.length} 項達統計顯著：${sigRows
+            .slice(0, 5)
+            .map((c) => `${c.covariate}（HR = ${fmtNum(c.hazard_ratio, 2)}，95% CI ${fmtNum(c.hr_ci_low, 2)}–${fmtNum(c.hr_ci_high, 2)}，${pWord(c.p_value)}）`)
+            .join("；")}。可點擊下方「送至期刊繪圖室」微調森林圖！`
+        : `單變項 Cox 迴歸共檢定 ${rows.length} 項指標，皆未達統計顯著（p ≥ ${alpha}）。`
+    );
   } else if (t === "cox_ph") {
     const coefs = res.coefficients || [];
     const sigCoefs = coefs.filter((c) => c.p_value != null && c.p_value < alpha);
@@ -5085,6 +5072,53 @@ function renderStatsResult(res) {
           : ""
       }
     `;
+  } else if (res.test_type === "univariate_cox") {
+    const r = res.results || {};
+    const rows = r.rows || [];
+    const skipped = r.skipped_covariates || [];
+    bodyHtml += `
+      ${
+        skipped.length
+          ? `<div class="banner banner-warn"><strong>已略過無法估計之變項：</strong>${esc(skipped.join("；"))}</div>`
+          : ""
+      }
+      <h4>單變項 Cox 比例風險迴歸報表（HR · 95% CI · p 值 · C-index）</h4>
+      <div class="table-wrap" style="margin-bottom:1rem;">
+        <table class="js-exportable-table" data-table-title="Univariate Cox Regression">
+          <thead>
+            <tr>
+              <th>預測變項 / 分組比較</th>
+              <th class="num">有效 n (事件)</th>
+              <th class="num">Hazard Ratio (HR)</th>
+              <th class="num">95% CI</th>
+              <th class="num">精確 p 值</th>
+              <th class="num">顯著</th>
+              <th class="num">C-index</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows
+              .map(
+                (c) => `
+                <tr>
+                  <td><strong>${esc(c.covariate)}</strong></td>
+                  <td class="num">${c.n} (${c.events})</td>
+                  <td class="num"><strong>${fmtNum(c.hazard_ratio, 4)}</strong></td>
+                  <td class="num">[${fmtNum(c.hr_ci_low, 4)}, ${fmtNum(c.hr_ci_high, 4)}]</td>
+                  <td class="num"><strong>${esc(c.p_formatted)}</strong></td>
+                  <td class="num sig-star">${esc(c.stars)}</td>
+                  <td class="num">${fmtNum(c.concordance_index, 3)}</td>
+                </tr>`
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+      <h4>即時森林圖預覽（Forest Plot — 可點擊「送至期刊繪圖室」微調字型、尺寸與匯出 SVG / 600 DPI PNG）</h4>
+      <div id="inline-cox-forest-preview" class="canvas-frame" style="min-height:220px; margin-bottom:1rem;">
+        <div class="empty-state">正在繪製單變項 Cox 森林圖（Forest Plot）...</div>
+      </div>
+    `;
   } else if (res.test_type === "cox_ph") {
     const r = res.results;
     const a = res.assumptions || {};
@@ -5145,6 +5179,38 @@ function renderStatsResult(res) {
   `;
 
   area.innerHTML = `${headerHtml}${bodyHtml}${outputZoneHtml}</div>`;
+
+  // Auto-render inline Forest Plot right inside Univariate Cox results!
+  if (res.test_type === "univariate_cox" && (res.results?.forest_items || []).length) {
+    const forestBox = $("#inline-cox-forest-preview");
+    if (forestBox) {
+      const fCfg = {
+        dataset_id: state.dataset.dataset_id,
+        plot_type: "forest_plot",
+        x_col: res.time_col,
+        y_col: res.event_col,
+        title: "Univariate Cox Regression Forest Plot",
+        width: 165,
+        height: Math.max(78, Math.min(180, 42 + res.results.forest_items.length * 14)),
+        size_unit: "mm",
+        dpi: 150,
+        export_format: "png",
+        palette: "npg",
+        forest_items: res.results.forest_items,
+      };
+      apiJson("/api/plot/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(fCfg),
+      })
+        .then((pRes) => {
+          forestBox.innerHTML = `<img src="data:${pRes.media_type};base64,${pRes.image_base64}" alt="Univariate Cox Forest Plot" style="max-width:100%; height:auto;" />`;
+        })
+        .catch((err) => {
+          forestBox.innerHTML = `<div class="banner banner-warn">森林圖即時預覽失敗：${esc(err.message)}</div>`;
+        });
+    }
+  }
 
   $("#btn-export-add-to-report")?.addEventListener("click", () => {
     const tablesHtml = Array.from(area.querySelectorAll("table")).map((tbl) => tbl.outerHTML).join("\n");
@@ -5318,6 +5384,7 @@ function populatePlotColumnSelectors() {
 function applySuggestedPlot(statsRes) {
   const sug = statsRes.suggested_plot || {};
   state.sigAnnotations = statsRes.significance_annotations || [];
+  state.forestItems = sug.forest_items || statsRes.results?.forest_items || [];
   state.groupFilter = sug.group_filter || null;
 
   if (sug.plot_type) $("#plot-type").value = sug.plot_type;
@@ -5326,6 +5393,7 @@ function applySuggestedPlot(statsRes) {
   else $("#plot-y-col").value = "";
   if (sug.hue_col) $("#plot-hue-col").value = sug.hue_col;
   else $("#plot-hue-col").value = "";
+  if (sug.title && sug.plot_type === "forest_plot") $("#plot-title").value = sug.title;
 
   $("#plot-xmin").value = "";
   $("#plot-xmax").value = "";
@@ -5408,6 +5476,7 @@ function collectPlotConfig(exportFormat = "png") {
     show_significance: $("#plot-show-sig").checked,
     sig_style: $("#plot-sig-style").value,
     significance_annotations: state.sigAnnotations,
+    forest_items: $("#plot-type").value === "forest_plot" ? (state.forestItems || []) : [],
   };
 }
 
@@ -5634,6 +5703,8 @@ function buildPlainPlotExplanation(cfg) {
     guide = `本圖以直方圖搭配核密度曲線（KDE）呈現「${x}」的次數分布形態，可快速判讀是否接近鐘形常態分布或呈現左／右偏態。`;
   } else if (ptype === "km_curve") {
     guide = `本圖為 Kaplan-Meier 存活曲線，橫軸為追蹤時間「${x}」、縱軸為累積存活機率，階梯下降代表發生事件（${y}），設限樣本以刻度標記${hue ? `，並依「${hue}」分層比較存活差異` : ""}。`;
+  } else if (ptype === "forest_plot") {
+    guide = `本圖為 Cox 迴歸森林圖（Forest Plot），橫軸採對數刻度呈現風險比（Hazard Ratio, HR），垂直虛線 HR = 1.0 代表無風險差異；方塊位於虛線右側且 95% CI 未跨越 1.0 表示顯著危險因子，位於左側則為保護因子。`;
   } else {
     guide = `本圖以${label}視覺化呈現「${x}」與「${y}」之間的分布與比較結果。`;
   }
@@ -5873,6 +5944,14 @@ function buildCompactTableHtmlFromSnapshot(res) {
       )
       .join("");
     return `<table><thead><tr><th>組別</th><th class="num">n</th><th class="num">事件</th><th class="num">設限</th><th class="num">中位存活</th><th class="num">RMST</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+  if (t === "univariate_cox") {
+    const rows = (r.rows || [])
+      .map(
+        (c) => `<tr><td><strong>${esc(c.covariate)}</strong></td><td class="num">${c.n} (${c.events})</td><td class="num">${fmtNum(c.hazard_ratio, 4)}</td><td class="num">[${fmtNum(c.hr_ci_low, 3)}, ${fmtNum(c.hr_ci_high, 3)}]</td><td class="num">${esc(c.p_formatted)} ${esc(c.stars)}</td></tr>`
+      )
+      .join("");
+    return `<table><thead><tr><th>預測變項</th><th class="num">n (事件)</th><th class="num">HR</th><th class="num">95% CI</th><th class="num">p 值</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
   if (t === "cox_ph") {
     const rows = (r.coefficients || [])

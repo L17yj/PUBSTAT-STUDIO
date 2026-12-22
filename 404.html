@@ -8,7 +8,7 @@
   <link rel="shortcut icon" type="image/webp" href="static/assets/mi_logo.webp" />
   <link rel="apple-touch-icon" href="static/assets/mi_logo.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chiron-hei-hk-webfont@latest/css/vf.css" />
-  <link rel="stylesheet" href="static/styles.css?v=pages16" />
+  <link rel="stylesheet" href="static/styles.css?v=pages17" />
 </head>
 <body>
   <!-- Industrial Scare Floor progress bar -->
@@ -144,7 +144,7 @@
         </nav>
 
         <div class="topbar-prefs">
-          <button type="button" id="btn-sfx-toggle" class="sfx-chip" title="開啟／關閉音效（未滿 100% 為叮叮聲，集滿 100% 啟動尖叫聲）" aria-pressed="false">
+          <button type="button" id="btn-sfx-toggle" class="sfx-chip" title="開啟／關閉清脆玻璃叮叮音效" aria-pressed="false">
             🔇 音效
           </button>
 
@@ -248,9 +248,13 @@
             <span class="mega-item-name">Kaplan-Meier 存活曲線與 Log-Rank 檢定</span>
             <span class="mega-item-desc">Product-Limit 估計、中位存活 95% CI、RMST 與 Mantel-Cox 檢定</span>
           </button>
+          <button type="button" class="mega-item" data-select-test="univariate_cox">
+            <span class="mega-item-name">單變項 Cox 迴歸（Univariate Cox + 森林圖）</span>
+            <span class="mega-item-desc">逐項計算 HR、95% 信賴區間、Wald p 值並自動繪製森林圖（Forest Plot）</span>
+          </button>
           <button type="button" class="mega-item" data-select-test="cox_ph">
-            <span class="mega-item-name">Cox 比例風險迴歸（Cox PH Regression）</span>
-            <span class="mega-item-desc">Breslow 估計、風險比 HR (95% CI)、C-index 與 Schoenfeld 假設檢核</span>
+            <span class="mega-item-name">多變項 Cox 比例風險迴歸（Multivariable Cox PH）</span>
+            <span class="mega-item-desc">Breslow 估計、風險比 HR (95% CI)、C-index、Schoenfeld 檢核與森林圖</span>
           </button>
         </div>
 
@@ -316,6 +320,10 @@
           <button type="button" class="mega-item" data-select-plot="km_curve">
             <span class="mega-item-name">Kaplan-Meier 存活曲線（KM Curve）</span>
             <span class="mega-item-desc">階梯式存活曲線、95% CI 帶、設限標記 (+) 與 Log-Rank p 值</span>
+          </button>
+          <button type="button" class="mega-item" data-select-plot="forest_plot">
+            <span class="mega-item-name">森林圖（Cox Forest Plot）</span>
+            <span class="mega-item-desc">對數座標 Hazard Ratio、95% CI 橫條、HR=1 參考線與精確 p 值欄</span>
           </button>
         </div>
 
@@ -835,9 +843,9 @@
             </div>
           </details>
 
-          <details class="card table-accordion">
+          <details class="card table-accordion" open>
             <summary class="accordion-summary">
-              <span>📑 傳統表格預覽（前 20 筆原始觀測值，含上方同步滑桿）</span>
+              <span>📑 傳統表格預覽（前 20 筆現行有效觀測值，含上方同步滑桿與列號）</span>
               <span class="accordion-hint">展開／收合</span>
             </summary>
             <div style="margin-top:0.85rem;">
@@ -1173,7 +1181,8 @@
                 </optgroup>
                 <optgroup label="存活分析（Kaplan-Meier / Cox PH）">
                   <option value="kaplan_meier">Kaplan-Meier 存活曲線與 Log-Rank 檢定</option>
-                  <option value="cox_ph">Cox 比例風險迴歸（Cox PH Model）</option>
+                  <option value="univariate_cox">單變項 Cox 迴歸（Univariate Cox + Forest Plot）</option>
+                  <option value="cox_ph">多變項 Cox 比例風險迴歸（Multivariable Cox PH）</option>
                 </optgroup>
               </select>
             </div>
@@ -1274,6 +1283,7 @@
                     <option value="grouped_bar">分組計數長條圖（Grouped Count Bar）</option>
                     <option value="hist_kde">直方圖與核密度曲線（Histogram + KDE）</option>
                     <option value="km_curve">Kaplan-Meier 存活曲線圖（KM Curve + Log-Rank）</option>
+                    <option value="forest_plot">森林圖（Cox Regression Forest Plot）</option>
                   </select>
                 </div>
                 <div class="form-row">
@@ -1870,7 +1880,7 @@
   </main>
 
   <div id="toast" class="toast"></div>
-  <script src="static/pyodide-bridge.js?v=pages16"></script>
-  <script src="static/app.js?v=pages16"></script>
+  <script src="static/pyodide-bridge.js?v=pages17"></script>
+  <script src="static/app.js?v=pages17"></script>
 </body>
 </html>
