@@ -8,7 +8,7 @@
   <link rel="shortcut icon" type="image/webp" href="static/assets/mi_logo.webp" />
   <link rel="apple-touch-icon" href="static/assets/mi_logo.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chiron-hei-hk-webfont@latest/css/vf.css" />
-  <link rel="stylesheet" href="static/styles.css?v=pages19" />
+  <link rel="stylesheet" href="static/styles.css?v=pages20" />
 </head>
 <body>
   <!-- Industrial Scare Floor progress bar -->
@@ -229,21 +229,7 @@
         </div>
 
         <div class="mega-col">
-          <div class="mega-col-title">存活分析（Survival Analysis）</div>
-          <button type="button" class="mega-item" data-select-test="kaplan_meier">
-            <span class="mega-item-name">Kaplan-Meier 存活曲線與 Log-Rank 檢定</span>
-            <span class="mega-item-desc">Overall Survival Plot、Product-Limit 估計、中位存活 95% CI 與 Log-Rank p 值</span>
-          </button>
-          <button type="button" class="mega-item" data-select-test="univariate_cox">
-            <span class="mega-item-name">單變項 Cox 迴歸（Univariate Cox + 森林圖）</span>
-            <span class="mega-item-desc">逐項計算 HR、95% 信賴區間、Wald p 值並自動繪製森林圖（Forest Plot）</span>
-          </button>
-          <button type="button" class="mega-item" data-select-test="cox_ph">
-            <span class="mega-item-name">多變項 Cox 比例風險迴歸（Multivariable Cox PH）</span>
-            <span class="mega-item-desc">Breslow 估計、風險比 HR (95% CI)、C-index、Schoenfeld 檢核與森林圖</span>
-          </button>
-
-          <div class="mega-col-title" style="margin-top:0.85rem;">類別列聯表、相關與迴歸模型</div>
+          <div class="mega-col-title">類別列聯表、相關與迴歸模型</div>
           <button type="button" class="mega-item" data-select-test="chi_square">
             <span class="mega-item-name">卡方檢定與 Fisher 精確檢定</span>
             <span class="mega-item-desc">Pearson χ²、Yates 校正、期望值檢核與 Cramér's V</span>
@@ -255,6 +241,20 @@
           <button type="button" class="mega-item" data-select-test="linear_regression">
             <span class="mega-item-name">簡單線性迴歸（OLS Regression）</span>
             <span class="mega-item-desc">斜率／截距 95% CI、R²、模型 F 檢定與殘差常態檢核</span>
+          </button>
+
+          <div class="mega-col-title" style="margin-top:0.85rem;">存活分析（Survival Analysis）</div>
+          <button type="button" class="mega-item" data-select-test="kaplan_meier">
+            <span class="mega-item-name">Kaplan-Meier 存活曲線與 Log-Rank 檢定</span>
+            <span class="mega-item-desc">Overall Survival Plot、中位存活 95% CI 與 Log-Rank p 值</span>
+          </button>
+          <button type="button" class="mega-item" data-select-test="univariate_cox">
+            <span class="mega-item-name">單變項 Cox 迴歸（Univariate Cox + 森林圖）</span>
+            <span class="mega-item-desc">逐項計算 HR、95% 信賴區間、Wald p 值並自動繪製森林圖（Forest Plot）</span>
+          </button>
+          <button type="button" class="mega-item" data-select-test="cox_ph">
+            <span class="mega-item-name">多變項 Cox 比例風險迴歸（Multivariable Cox PH）</span>
+            <span class="mega-item-desc">Breslow 估計、風險比 HR (95% CI)、C-index、Schoenfeld 檢核與森林圖</span>
           </button>
         </div>
 
@@ -1156,11 +1156,6 @@
               <h3 class="card-title">檢定參數與變項配置</h3>
             </div>
 
-            <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.75rem;">
-              <button type="button" class="btn btn-teal btn-xs" data-select-test="kaplan_meier">📈 KM 存活曲線 + Log-Rank</button>
-              <button type="button" class="btn btn-gold btn-xs" data-select-test="univariate_cox">🌲 單變項 Cox + 森林圖</button>
-            </div>
-
             <div class="form-group">
               <label class="field-label" for="test-type">統計分析方法</label>
               <select id="test-type">
@@ -1888,7 +1883,7 @@
   </main>
 
   <div id="toast" class="toast"></div>
-  <script src="static/pyodide-bridge.js?v=pages19"></script>
-  <script src="static/app.js?v=pages19"></script>
+  <script src="static/pyodide-bridge.js?v=pages20"></script>
+  <script src="static/app.js?v=pages20"></script>
 </body>
 </html>

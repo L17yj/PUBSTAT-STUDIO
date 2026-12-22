@@ -3891,7 +3891,15 @@ function renderStatsDynamicFields() {
     const eventGuess =
       eventPool.find((c) => /event|status|death|dead|censor|relapse|outcome|fail/i.test(c.name))?.name ||
       eventPool[0]?.name;
-    const grpGuess = catCols.find((c) => c.name !== eventGuess)?.name || null;
+    const derivedGroupNames = new Set((state.dataset.derived_groups || []).map((g) => g.target_col));
+    const orderedCatCols = [
+      ...catCols.filter((c) => derivedGroupNames.has(c.name)),
+      ...catCols.filter((c) => !derivedGroupNames.has(c.name)),
+    ];
+    const grpGuess =
+      orderedCatCols.find((c) => derivedGroupNames.has(c.name) && c.name !== eventGuess)?.name ||
+      orderedCatCols.find((c) => c.name !== eventGuess)?.name ||
+      null;
 
     if (t === "kaplan_meier") {
       wrap.innerHTML = `
@@ -3904,8 +3912,8 @@ function renderStatsDynamicFields() {
           <select id="stat-event-col">${buildSelectOptions(eventPool, eventGuess)}</select>
         </div>
         <div class="form-group">
-          <label class="field-label" for="stat-group-col">分組比較變項（選填，選擇後自動執行 Log-Rank 檢定）</label>
-          <select id="stat-group-col">${buildSelectOptions(catCols, grpGuess, "不分組（整體 KM 存活曲線）")}</select>
+          <label class="field-label" for="stat-group-col">分組比較變項（選擇分組即可計算 Log-Rank p 值）</label>
+          <select id="stat-group-col">${buildSelectOptions(orderedCatCols, grpGuess, "不分組（僅整體 KM 曲線，無 Log-Rank p）")}</select>
         </div>
       `;
     } else {
@@ -5021,15 +5029,40 @@ function renderStatsResult(res) {
   } else if (res.test_type === "kaplan_meier") {
     const r = res.results;
     const lr = r.logrank;
-    const lrBanner = lr && lr.p_value !== null
+    const hasLr = Boolean(lr && lr.p_value !== null && lr.p_value !== undefined);
+    const lrPDisplay = hasLr
+      ? (String(lr.p_formatted).startsWith("<") ? `p ${lr.p_formatted}` : `p = ${lr.p_formatted}`)
+      : "未分組（請選分組變項）";
+    const lrColor = hasLr && lr.p_value < (res.alpha || 0.05) ? "#b91c1c" : "var(--mi-teal)";
+    const kmKpiGrid = `
+      <div class="metric-grid" style="margin:0.85rem 0;">
+        <div class="metric-box" style="border-left:4px solid ${lrColor};">
+          <div class="metric-label">Log-Rank p 值（Mantel-Cox）</div>
+          <div class="metric-value" style="color:${lrColor}; font-size:1.35rem;">${esc(lrPDisplay)} ${hasLr ? `<span class="sig-star">${esc(lr.stars || "")}</span>` : ""}</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Log-Rank χ² 統計量 (df)</div>
+          <div class="metric-value" style="font-size:1.15rem;">${hasLr ? `${fmtNum(lr.chi2, 4)} (df = ${fmtNum(lr.df, 0)})` : "—"}</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">有效樣本數 n / 事件數</div>
+          <div class="metric-value" style="font-size:1.15rem;">${res.n_analyzed ?? "—"} / ${res.n_events ?? "—"} 例</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">事件狀態編碼</div>
+          <div class="metric-value" style="font-size:0.82rem; line-height:1.35;">${esc(res.event_coding || "1 = 事件, 0 = 設限")}</div>
+        </div>
+      </div>
+    `;
+    const lrBanner = hasLr
       ? `<div class="banner ${lr.p_value < (res.alpha || 0.05) ? "banner-success" : "banner-info"}">
-          <strong>Mantel-Cox Log-Rank 檢定：</strong>
-          χ²(${fmtNum(lr.df, 0)}) = <strong>${fmtNum(lr.chi2, 4)}</strong>，精確 p = <strong>${esc(lr.p_formatted)}</strong> (${esc(lr.stars)})；
-          事件編碼：${esc(res.event_coding || "")}
+          <strong>Mantel-Cox Log-Rank 檢定結果：</strong>
+          χ²(${fmtNum(lr.df, 0)}) = <strong>${fmtNum(lr.chi2, 4)}</strong>，Log-Rank 精確 <strong>${esc(lrPDisplay)}</strong> (${esc(lr.stars)})。
         </div>`
-      : `<div class="banner banner-info"><strong>整體 Kaplan-Meier 存活估計：</strong>事件編碼：${esc(res.event_coding || "")}</div>`;
+      : `<div class="banner banner-warn"><strong>提示：</strong>目前未選取「分組比較變項」，因此僅繪製整體存活曲線；請於左側選擇分組欄位（例如 MSLN 中位數分群欄）再按執行，即可計算 <strong>Log-Rank p 值</strong>。</div>`;
 
     bodyHtml += `
+      ${kmKpiGrid}
       ${lrBanner}
       <h4>各組存活摘要表（中位存活時間、95% CI 與限制平均存活時間 RMST）</h4>
       <div class="table-wrap" style="margin-bottom:1rem;">
