@@ -5071,12 +5071,22 @@ function renderStatsResult(res) {
             </div>`
           : ""
       }
+      <h4>即時 Kaplan-Meier 存活曲線預覽（Overall Survival Plot — 可點「送至期刊繪圖室」微調與匯出）</h4>
+      <div id="inline-km-curve-preview" class="canvas-frame" style="min-height:240px; margin-bottom:1rem;">
+        <div class="empty-state">正在繪製 Kaplan-Meier 存活曲線...</div>
+      </div>
     `;
   } else if (res.test_type === "univariate_cox") {
     const r = res.results || {};
     const rows = r.rows || [];
     const skipped = r.skipped_covariates || [];
+    const refLvls = r.reference_levels || res.reference_levels || [];
     bodyHtml += `
+      ${
+        refLvls.length
+          ? `<div class="banner banner-info"><strong>參考組（Reference Group）設定：</strong>${esc(refLvls.join("；"))}（系統自動以低表現組／對照組作為參考組，HR > 1 代表較高組相對於參考組風險增加）。</div>`
+          : ""
+      }
       ${
         skipped.length
           ? `<div class="banner banner-warn"><strong>已略過無法估計之變項：</strong>${esc(skipped.join("；"))}</div>`
@@ -5179,6 +5189,40 @@ function renderStatsResult(res) {
   `;
 
   area.innerHTML = `${headerHtml}${bodyHtml}${outputZoneHtml}</div>`;
+
+  // Auto-render inline KM Survival Curve right inside Kaplan-Meier results!
+  if (res.test_type === "kaplan_meier") {
+    const kmBox = $("#inline-km-curve-preview");
+    if (kmBox) {
+      const sug = res.suggested_plot || {};
+      const kmCfg = {
+        dataset_id: state.dataset.dataset_id,
+        plot_type: "km_curve",
+        x_col: sug.x_col || res.time_col,
+        y_col: sug.y_col || res.event_col,
+        hue_col: sug.hue_col || res.group_col || null,
+        title: `Kaplan-Meier Overall Survival${res.group_col ? ` (${res.group_col})` : ""}`,
+        width: 150,
+        height: 100,
+        size_unit: "mm",
+        dpi: 150,
+        export_format: "png",
+        palette: "npg",
+        show_significance: true,
+      };
+      apiJson("/api/plot/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(kmCfg),
+      })
+        .then((pRes) => {
+          kmBox.innerHTML = `<img src="data:${pRes.media_type};base64,${pRes.image_base64}" alt="Kaplan-Meier Survival Plot" style="max-width:100%; height:auto;" />`;
+        })
+        .catch((err) => {
+          kmBox.innerHTML = `<div class="banner banner-warn">KM 存活曲線即時預覽失敗：${esc(err.message)}</div>`;
+        });
+    }
+  }
 
   // Auto-render inline Forest Plot right inside Univariate Cox results!
   if (res.test_type === "univariate_cox" && (res.results?.forest_items || []).length) {
@@ -7030,6 +7074,14 @@ function bindDerivedGroupingEvents() {
     } catch (err) {
       showToast(err.message || "建立分群失敗", true);
     }
+  });
+
+  $("#btn-group-preset-hilo")?.addEventListener("click", () => {
+    if ($("#group-method")) $("#group-method").value = "median";
+    if ($("#group-boundary-mode")) $("#group-boundary-mode").value = "high";
+    if ($("#group-labels-input")) $("#group-labels-input").value = "低表現組, 高表現組";
+    updateMethodUI();
+    showToast("已套用中位數二分「低表現組 / 高表現組」標籤，請按「＋ 建立分群欄位」");
   });
 
   $("#btn-clear-all-groups")?.addEventListener("click", async () => {

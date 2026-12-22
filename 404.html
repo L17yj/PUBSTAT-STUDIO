@@ -8,7 +8,7 @@
   <link rel="shortcut icon" type="image/webp" href="static/assets/mi_logo.webp" />
   <link rel="apple-touch-icon" href="static/assets/mi_logo.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chiron-hei-hk-webfont@latest/css/vf.css" />
-  <link rel="stylesheet" href="static/styles.css?v=pages17" />
+  <link rel="stylesheet" href="static/styles.css?v=pages18" />
 </head>
 <body>
   <!-- Industrial Scare Floor progress bar -->
@@ -1105,7 +1105,10 @@
               <span style="font-size:0.78rem; color:var(--ink-muted);" id="group-builder-hint">
                 建立後將產生新的類別／二元變項，原始數值欄位完整保留。
               </span>
-              <button type="button" id="btn-add-derived-group" class="btn btn-teal btn-sm">＋ 建立分群欄位</button>
+              <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+                <button type="button" id="btn-group-preset-hilo" class="btn btn-secondary btn-sm">套用「低表現組 / 高表現組」中位數標籤</button>
+                <button type="button" id="btn-add-derived-group" class="btn btn-teal btn-sm">＋ 建立分群欄位</button>
+              </div>
             </div>
 
             <div id="derived-groups-list" class="derived-groups-list" style="margin-top:0.85rem;"></div>
@@ -1880,7 +1883,7 @@
   </main>
 
   <div id="toast" class="toast"></div>
-  <script src="static/pyodide-bridge.js?v=pages17"></script>
-  <script src="static/app.js?v=pages17"></script>
+  <script src="static/pyodide-bridge.js?v=pages18"></script>
+  <script src="static/app.js?v=pages18"></script>
 </body>
 </html>
