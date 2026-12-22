@@ -8,7 +8,7 @@
   <link rel="shortcut icon" type="image/webp" href="static/assets/mi_logo.webp" />
   <link rel="apple-touch-icon" href="static/assets/mi_logo.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chiron-hei-hk-webfont@latest/css/vf.css" />
-  <link rel="stylesheet" href="static/styles.css?v=pages15" />
+  <link rel="stylesheet" href="static/styles.css?v=pages16" />
 </head>
 <body>
   <!-- Industrial Scare Floor progress bar -->
@@ -102,33 +102,45 @@
     <!-- Tier 2: Spacious Station Navigation Bar (Left) + Quiet Utility Toggles (Right) -->
     <div class="topbar-nav-row">
       <div class="topbar-nav-inner">
-        <nav class="nav-links" id="primary-nav-links" aria-label="主要導覽選單">
+        <nav class="nav-links nav-floor-steps" id="primary-nav-links" aria-label="樓層操作步驟導覽選單">
           <span class="nav-sliding-indicator" id="nav-sliding-indicator" aria-hidden="true"></span>
-          <button type="button" class="nav-link active" data-tab="home">驚嚇樓層總控</button>
-          <button type="button" class="nav-link" data-tab="data">工廠輸送帶</button>
+          <button type="button" class="nav-link active" data-tab="home">
+            <span class="floor-badge">1F</span><span class="floor-step-name">總控大廳</span>
+          </button>
+          <span class="floor-step-arrow" aria-hidden="true">›</span>
+          <button type="button" class="nav-link" data-tab="data">
+            <span class="floor-badge">2F</span><span class="floor-step-name">資料輸送帶</span>
+          </button>
+          <span class="floor-step-arrow" aria-hidden="true">›</span>
           <button type="button" class="nav-link" data-tab="health">
-            資料健檢與清理
+            <span class="floor-badge">3F</span><span class="floor-step-name">健檢清理分群</span>
             <span id="nav-health-badge" class="nav-mini-badge hidden"></span>
           </button>
+          <span class="floor-step-arrow" aria-hidden="true">›</span>
 
           <div class="mega-trigger-wrap" data-menu="stats">
             <button type="button" class="nav-link has-dropdown" id="nav-stats-trigger" data-tab="stats" aria-expanded="false">
-              統計推論站 <span class="caret">▾</span>
+              <span class="floor-badge">4F</span><span class="floor-step-name">統計推論</span> <span class="caret">▾</span>
             </button>
           </div>
+          <span class="floor-step-arrow" aria-hidden="true">›</span>
 
           <div class="mega-trigger-wrap" data-menu="plot">
             <button type="button" class="nav-link has-dropdown" id="nav-plot-trigger" data-tab="plot" aria-expanded="false">
-              期刊繪圖室 <span class="caret">▾</span>
+              <span class="floor-badge">5F</span><span class="floor-step-name">期刊繪圖</span> <span class="caret">▾</span>
             </button>
           </div>
+          <span class="floor-step-arrow" aria-hidden="true">›</span>
 
           <button type="button" class="nav-link" data-tab="review">
-            資料檢視區
+            <span class="floor-badge">6F</span><span class="floor-step-name">資料檢視</span>
             <span id="nav-review-badge" class="nav-mini-badge is-clean hidden">0</span>
           </button>
+          <span class="floor-step-arrow" aria-hidden="true">›</span>
 
-          <button type="button" class="nav-link" data-tab="report">分析報告區</button>
+          <button type="button" class="nav-link" data-tab="report">
+            <span class="floor-badge">7F</span><span class="floor-step-name">分析報告</span>
+          </button>
         </nav>
 
         <div class="topbar-prefs">
@@ -136,9 +148,9 @@
             🔇 音效
           </button>
 
-          <label class="auto-chip" title="匯入資料後自動開啟門站轉場並進入統計推論站">
+          <label class="auto-chip" title="匯入資料後自動開啟門站轉場並進入 3F 資料健檢與清理區">
             <input type="checkbox" id="auto-switch-toggle" checked />
-            <span>自動跳轉</span>
+            <span>自動跳轉健檢</span>
           </label>
 
           <label class="auto-chip" title="切換工作站時開啟／關閉 3D 門扇對接轉場特效">
@@ -1026,6 +1038,70 @@
               <div id="missing-report-banner"></div>
             </div>
           </div>
+
+          <!-- Card 4: Variable Grouping / Dichotomization & Binning (變項分群工具) -->
+          <div class="card" id="variable-grouping-panel" style="border-top:4px solid var(--mi-teal);">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">4. 連續變項分群工具（中位數／平均值／分位數／±1SD／自訂切點）</h3>
+                <p class="card-sub">
+                  將特定連續數值欄位切分為二元或多分組衍生欄位（缺失值自動保留為 NA 不會靜默填補），建立後即可直接用於 4F 統計檢定（如 t 檢定、ANOVA、卡方、KM 存活曲線分層）與 5F 期刊繪圖！
+                </p>
+              </div>
+              <button type="button" id="btn-clear-all-groups" class="btn btn-secondary btn-xs hidden">清除全部衍生分群</button>
+            </div>
+
+            <div class="grouping-builder-grid">
+              <div class="form-group">
+                <label class="field-label" for="group-source-col">選擇欲分群之數值欄位</label>
+                <select id="group-source-col"></select>
+              </div>
+
+              <div class="form-group">
+                <label class="field-label" for="group-method">分群方式</label>
+                <select id="group-method">
+                  <option value="median">中位數二分法（Median Split）</option>
+                  <option value="mean">平均值二分法（Mean Split）</option>
+                  <option value="tertiles">三分位數分群（Tertiles: Q33 / Q67）</option>
+                  <option value="quartiles">四分位數分群（Quartiles: Q1 / Q2 / Q3）</option>
+                  <option value="sd_bands">平均值 ± 1 SD 三分法（Mean ± 1 SD）</option>
+                  <option value="custom">自訂切點分群（Custom Cutoffs）</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label class="field-label" for="group-boundary-mode">邊界切點歸屬</label>
+                <select id="group-boundary-mode">
+                  <option value="high">切點歸入高組（&lt; 切點 vs ≥ 切點）</option>
+                  <option value="low">切點歸入低組（≤ 切點 vs &gt; 切點）</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label class="field-label" for="group-target-col">新衍生欄位名稱</label>
+                <input type="text" id="group-target-col" placeholder="例：Age_group" />
+              </div>
+
+              <div class="form-group hidden" id="group-cutoffs-wrap">
+                <label class="field-label" for="group-cutoffs-input">自訂切點數值（多個切點以逗號分隔）</label>
+                <input type="text" id="group-cutoffs-input" placeholder="例：60 或 18.5, 24, 27" />
+              </div>
+
+              <div class="form-group">
+                <label class="field-label" for="group-labels-input">自訂各組標籤（選填，逗號分隔；留空自動依切點命名）</label>
+                <input type="text" id="group-labels-input" placeholder="例：低風險, 高風險（數量需等於分組數）" />
+              </div>
+            </div>
+
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:0.6rem; flex-wrap:wrap; margin-top:0.4rem;">
+              <span style="font-size:0.78rem; color:var(--ink-muted);" id="group-builder-hint">
+                建立後將產生新的類別／二元變項，原始數值欄位完整保留。
+              </span>
+              <button type="button" id="btn-add-derived-group" class="btn btn-teal btn-sm">＋ 建立分群欄位</button>
+            </div>
+
+            <div id="derived-groups-list" class="derived-groups-list" style="margin-top:0.85rem;"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -1794,7 +1870,7 @@
   </main>
 
   <div id="toast" class="toast"></div>
-  <script src="static/pyodide-bridge.js?v=pages15"></script>
-  <script src="static/app.js?v=pages15"></script>
+  <script src="static/pyodide-bridge.js?v=pages16"></script>
+  <script src="static/app.js?v=pages16"></script>
 </body>
 </html>

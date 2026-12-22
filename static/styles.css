@@ -4468,3 +4468,99 @@ th.num, td.num {
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
+
+/* =========================================================================
+ * 1F–7F Floor Stepper Navigation & Variable Grouping Builder
+ * ========================================================================= */
+.nav-floor-steps {
+  gap: 0.18rem;
+}
+
+.nav-floor-steps .nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  padding: 0.4rem 0.62rem;
+}
+
+.floor-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 19px;
+  padding: 0 0.32rem;
+  border-radius: 4px;
+  background: rgba(245, 195, 60, 0.2);
+  border: 1px solid rgba(245, 195, 60, 0.55);
+  color: #ffd866;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.nav-floor-steps .nav-link.active .floor-badge {
+  background: var(--mi-gold);
+  border-color: var(--mi-gold-bright);
+  color: #131d27;
+  box-shadow: 0 0 8px rgba(245, 195, 60, 0.55);
+}
+
+.floor-step-name {
+  white-space: nowrap;
+}
+
+.floor-step-arrow {
+  color: rgba(186, 206, 224, 0.42);
+  font-size: 0.85rem;
+  font-weight: 700;
+  user-select: none;
+  padding: 0 0.04rem;
+}
+
+.grouping-builder-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.75rem 0.9rem;
+}
+
+.derived-groups-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 0.7rem;
+}
+
+.derived-group-card {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--mi-teal);
+  border-radius: 8px;
+  padding: 0.7rem 0.85rem;
+  background: #f8fbfd;
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+}
+
+.derived-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.derived-group-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.32rem;
+}
+
+.derived-group-pill {
+  font-size: 0.74rem;
+  padding: 0.14rem 0.48rem;
+  border-radius: 999px;
+  background: #e6f4f2;
+  color: #0f5f57;
+  font-weight: 700;
+}

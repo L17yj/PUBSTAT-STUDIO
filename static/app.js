@@ -2976,8 +2976,8 @@ async function initApp() {
       await loadServerHistory();
       setEnergyLevel(Math.max(currentEnergyPct, 52), { surge: true });
       if (isAutoSwitchEnabled()) {
-        showToast("已載入臨床研究範例資料集（n = 38），正自動切換至統計分析");
-        setTimeout(() => switchTab("stats"), 200);
+        showToast("已載入臨床研究範例資料集（n = 38），正自動切換至 3F 資料健檢與清理區");
+        setTimeout(() => switchTab("health"), 200);
       } else {
         showToast("已載入臨床研究範例資料集（n = 38）");
       }
@@ -3215,6 +3215,7 @@ async function initApp() {
 
   // Bind Dataset Analysis Review Hub & Editable Report Builder events
   bindReviewAndReportEvents();
+  bindDerivedGroupingEvents();
 
   // Immediately initialize all interactive UI BEFORE awaiting Pyodide/API hydration!
   renderStatsHistoryUI();
@@ -3263,8 +3264,8 @@ async function handleFileUpload(file) {
     await loadServerHistory();
     setEnergyLevel(Math.max(currentEnergyPct, 52), { surge: true });
     if (isAutoSwitchEnabled()) {
-      showToast(`已匯入 ${data.filename}（n = ${data.n_rows} × ${data.n_cols} 變項），自動跳轉至統計分析`);
-      setTimeout(() => switchTab("stats"), 220);
+      showToast(`已匯入 ${data.filename}（n = ${data.n_rows} × ${data.n_cols} 變項），自動跳轉至 3F 資料健檢與清理區`);
+      setTimeout(() => switchTab("health"), 220);
     } else {
       showToast(`已匯入 ${data.filename}（${data.n_rows} 筆 × ${data.n_cols} 變項）`);
     }
@@ -3360,6 +3361,7 @@ function onDatasetLoaded(data, resetStats = true) {
   renderHealthLiveStrip(data);
   renderDataHealthPanel(data.health_check);
   renderColumnExclusionGrid();
+  renderDerivedGroupsUI(data);
   updateNavHealthBadge(data, totalMissing);
   const customPanel = $("#custom-drop-rows-panel");
   if (rep.strategy === "drop_custom_rows") {
@@ -6750,6 +6752,215 @@ function bindReviewAndReportEvents() {
       showToast("剪貼簿權限受限，請改用匯出 HTML / Word", true);
     }
   });
+}
+
+/* =========================================================================
+ * 3F Data Health: Variable Grouping / Dichotomization & Binning Builder
+ * ========================================================================= */
+function _syncGroupTargetName() {
+  const src = $("#group-source-col")?.value || "";
+  const method = $("#group-method")?.value || "median";
+  const targetInput = $("#group-target-col");
+  if (!targetInput || !src) return;
+  const suffixMap = {
+    median: "med_grp",
+    mean: "mean_grp",
+    tertiles: "tertile_grp",
+    quartiles: "quartile_grp",
+    sd_bands: "sd_grp",
+    custom: "custom_grp",
+  };
+  const autoName = `${src}_${suffixMap[method] || "group"}`;
+  if (!targetInput.dataset.userEdited || !targetInput.value.trim()) {
+    targetInput.value = autoName;
+  }
+}
+
+function renderDerivedGroupsUI(data) {
+  const srcSel = $("#group-source-col");
+  const listEl = $("#derived-groups-list");
+  const clearBtn = $("#btn-clear-all-groups");
+  if (!srcSel || !listEl || !data) return;
+
+  // Populate numeric/continuous raw columns (excluding already-derived group columns)
+  const derivedNames = new Set((data.derived_groups || []).map((g) => g.target_col));
+  const rawCols = (data.all_raw_columns || data.columns || []).filter((c) => !derivedNames.has(c.name));
+  const numericCols = rawCols.filter(
+    (c) => c.role === "continuous" || /^(int|float)/i.test(String(c.dtype || ""))
+  );
+  const candidates = numericCols.length ? numericCols : rawCols;
+
+  const prevSrc = srcSel.value;
+  srcSel.innerHTML = candidates.length
+    ? candidates
+        .map(
+          (c) =>
+            `<option value="${esc(c.name)}" ${c.name === prevSrc ? "selected" : ""}>${esc(c.name)}（${esc(roleLabelZh(c.role))} · 有效 n=${c.non_null_count}）</option>`
+        )
+        .join("")
+    : `<option value="">（無可用數值欄位）</option>`;
+
+  if (!prevSrc || !candidates.some((c) => c.name === prevSrc)) {
+    const targetInput = $("#group-target-col");
+    if (targetInput) targetInput.dataset.userEdited = "";
+  }
+  _syncGroupTargetName();
+
+  const groups = data.derived_groups || [];
+  clearBtn?.classList.toggle("hidden", groups.length === 0);
+
+  if (!groups.length) {
+    listEl.innerHTML = `<div style="grid-column:1 / -1; font-size:0.82rem; color:var(--ink-light); padding:0.45rem 0;">尚未建立任何衍生分群欄位；選擇上方數值欄位與分群方式（中位數、平均值、三分位／四分位、±1SD 或自訂切點）即可一鍵產生。</div>`;
+    return;
+  }
+
+  listEl.innerHTML = groups
+    .map((g) => {
+      const pills = Object.entries(g.counts || {})
+        .map(([lbl, cnt]) => `<span class="derived-group-pill">${esc(lbl)}：n = ${cnt}</span>`)
+        .join("");
+      const cutTxt = (g.cutoffs || []).join(" / ");
+      return `
+        <div class="derived-group-card">
+          <div class="derived-group-head">
+            <div>
+              <strong style="color:var(--steel-dark);">${esc(g.target_col)}</strong>
+              <span class="badge badge-teal" style="margin-left:0.35rem;">${esc(g.method_label || g.method)}</span>
+            </div>
+            <button type="button" class="btn btn-secondary btn-xs js-del-derived-group" data-group-id="${esc(g.id)}" style="color:var(--danger-red);">移除</button>
+          </div>
+          <div style="font-size:0.76rem; color:var(--ink-muted);">
+            來源：<strong>${esc(g.source_col)}</strong> ｜ 切點：<code>${esc(cutTxt)}</code>${g.missing_count ? ` ｜ NA 保留：${g.missing_count} 筆` : ""}
+          </div>
+          <div class="derived-group-pills">${pills}</div>
+        </div>
+      `;
+    })
+    .join("");
+
+  $$(".js-del-derived-group").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const idToDel = btn.dataset.groupId;
+      const nextRules = (state.dataset?.derived_groups || [])
+        .filter((g) => g.id !== idToDel)
+        .map((g) => ({
+          id: g.id,
+          source_col: g.source_col,
+          target_col: g.target_col,
+          method: g.method,
+          cutoffs: g.cutoffs,
+          labels: g.labels,
+          include_equal_high: g.include_equal_high,
+        }));
+      await configureDataset({ derived_groups: nextRules });
+      showToast("已移除該衍生分群欄位");
+    });
+  });
+}
+
+function bindDerivedGroupingEvents() {
+  const methodSel = $("#group-method");
+  const cutoffsWrap = $("#group-cutoffs-wrap");
+  const targetInput = $("#group-target-col");
+
+  const updateMethodUI = () => {
+    const m = methodSel?.value || "median";
+    cutoffsWrap?.classList.toggle("hidden", m !== "custom");
+    if (targetInput && !targetInput.dataset.userEdited) {
+      _syncGroupTargetName();
+    }
+    const hint = $("#group-builder-hint");
+    if (hint) {
+      if (m === "custom") {
+        hint.textContent = "自訂模式：輸入 1 個切點分 2 組、2 個切點分 3 組（例如 BMI 輸入 18.5, 24, 27 分成 4 組）。";
+      } else {
+        hint.textContent = "系統將自動依有效觀測值計算切點，缺失值保留為 NA；建立後即可直接至 4F 統計與 5F 繪圖使用。";
+      }
+    }
+  };
+
+  methodSel?.addEventListener("change", updateMethodUI);
+  $("#group-source-col")?.addEventListener("change", () => {
+    if (targetInput) targetInput.dataset.userEdited = "";
+    _syncGroupTargetName();
+  });
+  targetInput?.addEventListener("input", () => {
+    targetInput.dataset.userEdited = targetInput.value.trim() ? "1" : "";
+  });
+
+  $("#btn-add-derived-group")?.addEventListener("click", async () => {
+    if (!state.dataset) return;
+    const sourceCol = $("#group-source-col")?.value || "";
+    const method = $("#group-method")?.value || "median";
+    const targetCol = ($("#group-target-col")?.value || "").trim() || `${sourceCol}_group`;
+    const includeEqualHigh = ($("#group-boundary-mode")?.value || "high") === "high";
+    const rawCutoffs = ($("#group-cutoffs-input")?.value || "")
+      .split(/[,，\s]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const rawLabels = ($("#group-labels-input")?.value || "")
+      .split(/[,，]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (!sourceCol) {
+      showToast("請先選擇欲分群的數值欄位", true);
+      return;
+    }
+
+    let cutoffs = [];
+    if (method === "custom") {
+      if (!rawCutoffs.length) {
+        showToast("請輸入至少 1 個自訂切點數值（例：60 或 18.5, 24, 27）", true);
+        return;
+      }
+      cutoffs = rawCutoffs.map((x) => Number(x));
+      if (cutoffs.some((v) => !Number.isFinite(v))) {
+        showToast("自訂切點必須皆為有效數字", true);
+        return;
+      }
+    }
+
+    const existing = (state.dataset.derived_groups || []).map((g) => ({
+      id: g.id,
+      source_col: g.source_col,
+      target_col: g.target_col,
+      method: g.method,
+      cutoffs: g.cutoffs,
+      labels: g.labels,
+      include_equal_high: g.include_equal_high,
+    }));
+
+    const newRule = {
+      id: `grp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      source_col: sourceCol,
+      target_col: targetCol,
+      method,
+      cutoffs,
+      labels: rawLabels,
+      include_equal_high: includeEqualHigh,
+    };
+
+    try {
+      await configureDataset({ derived_groups: [...existing, newRule] });
+      if ($("#group-labels-input")) $("#group-labels-input").value = "";
+      if ($("#group-cutoffs-input")) $("#group-cutoffs-input").value = "";
+      if (targetInput) targetInput.dataset.userEdited = "";
+      _syncGroupTargetName();
+      showToast(`✅ 已建立分群欄位「${targetCol}」，現在可直接於 4F 統計推論與 5F 繪圖使用！`);
+    } catch (err) {
+      showToast(err.message || "建立分群失敗", true);
+    }
+  });
+
+  $("#btn-clear-all-groups")?.addEventListener("click", async () => {
+    if (!state.dataset) return;
+    if (!window.confirm("確定要移除全部衍生分群欄位嗎？（不會影響原始欄位）")) return;
+    await configureDataset({ derived_groups: [] });
+    showToast("已清除所有衍生分群欄位");
+  });
+
+  updateMethodUI();
 }
 
 document.addEventListener("DOMContentLoaded", initApp);
