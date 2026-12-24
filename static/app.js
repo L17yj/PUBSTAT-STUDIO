@@ -6977,6 +6977,9 @@ function renderDerivedGroupsUI(data) {
         .map(([lbl, cnt]) => `<span class="derived-group-pill">${esc(lbl)}：n = ${cnt}</span>`)
         .join("");
       const cutTxt = (g.cutoffs || []).join(" / ");
+      const isEqHigh = g.include_equal_high !== false;
+      const boundaryLabel = isEqHigh ? "切點歸入高組 (< vs >=)" : "切點歸入低組 (<= vs >)";
+      const flipLabel = isEqHigh ? "⇄ 改為切點歸入低組 (<=)" : "⇄ 改為切點歸入高組 (>=)";
       return `
         <div class="derived-group-card">
           <div class="derived-group-head">
@@ -6984,16 +6987,41 @@ function renderDerivedGroupsUI(data) {
               <strong style="color:var(--steel-dark);">${esc(g.target_col)}</strong>
               <span class="badge badge-teal" style="margin-left:0.35rem;">${esc(g.method_label || g.method)}</span>
             </div>
-            <button type="button" class="btn btn-secondary btn-xs js-del-derived-group" data-group-id="${esc(g.id)}" style="color:var(--danger-red);">移除</button>
+            <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+              <button type="button" class="btn btn-gold btn-xs js-toggle-group-boundary" data-group-id="${esc(g.id)}">${flipLabel}</button>
+              <button type="button" class="btn btn-secondary btn-xs js-del-derived-group" data-group-id="${esc(g.id)}" style="color:var(--danger-red);">移除</button>
+            </div>
           </div>
           <div style="font-size:0.76rem; color:var(--ink-muted);">
-            來源：<strong>${esc(g.source_col)}</strong> ｜ 切點：<code>${esc(cutTxt)}</code>${g.missing_count ? ` ｜ NA 保留：${g.missing_count} 筆` : ""}
+            來源：<strong>${esc(g.source_col)}</strong> ｜ 切點：<code>${esc(cutTxt)}</code> ｜ <strong>${esc(boundaryLabel)}</strong>${g.missing_count ? ` ｜ NA 保留：${g.missing_count} 筆` : ""}
           </div>
           <div class="derived-group-pills">${pills}</div>
         </div>
       `;
     })
     .join("");
+
+  $$(".js-toggle-group-boundary").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const idToFlip = btn.dataset.groupId;
+      let flippedToLow = false;
+      const nextRules = (state.dataset?.derived_groups || []).map((g) => {
+        const nextEqHigh = g.id === idToFlip ? !(g.include_equal_high !== false) : g.include_equal_high !== false;
+        if (g.id === idToFlip) flippedToLow = !nextEqHigh;
+        return {
+          id: g.id,
+          source_col: g.source_col,
+          target_col: g.target_col,
+          method: g.method,
+          cutoffs: g.cutoffs,
+          labels: g.labels,
+          include_equal_high: nextEqHigh,
+        };
+      });
+      await configureDataset({ derived_groups: nextRules });
+      showToast(flippedToLow ? "已切換為「切點歸入低組（≤ 切點 vs > 切點）」！" : "已切換為「切點歸入高組（< 切點 vs ≥ 切點）」！");
+    });
+  });
 
   $$(".js-del-derived-group").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -7112,10 +7140,10 @@ function bindDerivedGroupingEvents() {
 
   $("#btn-group-preset-hilo")?.addEventListener("click", () => {
     if ($("#group-method")) $("#group-method").value = "median";
-    if ($("#group-boundary-mode")) $("#group-boundary-mode").value = "high";
     if ($("#group-labels-input")) $("#group-labels-input").value = "低表現組, 高表現組";
     updateMethodUI();
-    showToast("已套用中位數二分「低表現組 / 高表現組」標籤，請按「＋ 建立分群欄位」");
+    const modeTxt = ($("#group-boundary-mode")?.value || "low") === "low" ? "切點歸入低組 (≤ vs >)" : "切點歸入高組 (< vs ≥)";
+    showToast(`已套用「低表現組 / 高表現組」中位數標籤（維持目前邊界設定：${modeTxt}），請按「＋ 建立分群欄位」`);
   });
 
   $("#btn-clear-all-groups")?.addEventListener("click", async () => {
